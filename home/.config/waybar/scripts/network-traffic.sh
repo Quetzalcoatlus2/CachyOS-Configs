@@ -53,12 +53,22 @@ now_sec="${up_str%.*}"
 ip_addr=""
 cidr=""
 ssid="Wi-Fi"
+chan=""
+freq=""
+band=""
+rate=""
+bssid=""
 if [[ -f "$META_FILE" ]]; then
-    IFS='|' read -r m_iface m_time m_ip m_cidr m_ssid < "$META_FILE"
+    IFS='|' read -r m_iface m_time m_ip m_cidr m_ssid m_chan m_freq m_band m_rate m_bssid < "$META_FILE"
     if [[ "$m_iface" == "$iface" ]] && (( now_sec - m_time < 15 )) && [[ -n "$m_ip" ]]; then
         ip_addr="$m_ip"
         cidr="$m_cidr"
         ssid="$m_ssid"
+        chan="$m_chan"
+        freq="$m_freq"
+        band="$m_band"
+        rate="$m_rate"
+        bssid="$m_bssid"
     fi
 fi
 
@@ -78,8 +88,22 @@ if [[ -z "$ip_addr" ]]; then
             ssid=${ssid_out//\\/\\\\}
             ssid=${ssid//\"/\\\"}
         fi
+        wifi_info=$(iw dev "$iface" info 2>/dev/null)
+        read -r chan freq < <(awk '/channel/ {c=$2; f=$3; gsub(/[()]/,"",f); print c, f; exit}' <<< "$wifi_info")
+        if [[ -n "$freq" ]]; then
+            if (( freq >= 5925 )); then
+                band="6 GHz"
+            elif (( freq >= 5000 )); then
+                band="5 GHz"
+            elif (( freq >= 2400 )); then
+                band="2.4 GHz"
+            fi
+        fi
+        link_info=$(iw dev "$iface" link 2>/dev/null)
+        rate=$(awk '/rx bitrate:/ {print $3 " " $4; exit}' <<< "$link_info")
+        bssid=$(awk '/Connected to/ {print $3; exit}' <<< "$link_info")
     fi
-    printf "%s|%s|%s|%s|%s\n" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" > "$META_FILE"
+    printf "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" "$chan" "$freq" "$band" "$rate" "$bssid" > "$META_FILE"
 fi
 
 if [[ -z "$ip_addr" ]]; then
@@ -107,10 +131,19 @@ up_str=$(format_rate "$up_rate")
 
 if [[ -d "/sys/class/net/$iface/wireless" ]]; then
     signal=0
-    while read -r w_iface _ w_link _; do
+    level=""
+    while read -r w_iface _ w_link w_level _; do
         if [[ "${w_iface%:}" == "$iface" ]]; then
             link_int="${w_link%.*}"
-            signal=$(( link_int * 100 / 70 ))
+            level="${w_level%.*}"
+            # Prefer the dBm level; link quality is driver-specific. -50 dBm is
+            # treated as full scale and -100 dBm as zero.
+            if [[ "$level" =~ ^-?[0-9]+$ ]] && (( level < 0 )); then
+                signal=$(( (level + 100) * 2 ))
+            else
+                signal=$(( link_int * 100 / 70 ))
+            fi
+            (( signal < 0 )) && signal=0
             (( signal > 100 )) && signal=100
             break
         fi
@@ -122,7 +155,20 @@ else
     net_icon="🌐"
 fi
 
-tooltip="${net_icon} Network Interface Status:\\n•Device: ${iface}\\n•IP Address: ${ip_addr}/${cidr}"
+tooltip="${net_icon} Network Interface Status:\\n•Device: ${iface}"
+if [[ -d "/sys/class/net/$iface/wireless" ]]; then
+    tooltip+="\\n•Connection: ${ssid}"
+    [[ -n "$bssid" ]] && tooltip+="\\n•Access Point: ${bssid}"
+    [[ -n "$band" ]] && tooltip+="\\n•Band: ${band} (channel ${chan}, ${freq} MHz)"
+    [[ -n "$level" ]] && tooltip+="\\n•Signal: ${level} dBm (${signal}%)"
+    [[ -n "$rate" ]] && tooltip+="\\n•Link Rate: ${rate}"
+else
+    speed=$(cat "/sys/class/net/$iface/speed" 2>/dev/null || true)
+    if [[ "$speed" =~ ^[0-9]+$ ]] && (( speed > 0 )); then
+        tooltip+="\\n•Link Speed: ${speed} Mbit/s"
+    fi
+fi
+tooltip+="\\n•IP Address: ${ip_addr}/${cidr}"
 [[ -n "$gw" ]] && tooltip="${tooltip}\\n•Gateway: ${gw}"
 tooltip="${tooltip}\\n•Download: ${down_str}\\n•Upload: ${up_str}"
 

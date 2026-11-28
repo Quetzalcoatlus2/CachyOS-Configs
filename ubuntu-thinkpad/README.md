@@ -170,6 +170,9 @@ The reassociation drops Wi-Fi for a moment. To apply it to the current
 connection without waiting for a reconnect, run
 `sudo /etc/NetworkManager/dispatcher.d/99-wifi-noscan.sh wlp0s20f3 up`.
 
+The Waybar network tooltip also reports the band and channel when `iw` is
+installed, so a 2.4 GHz fallback is visible without opening NetworkManager.
+
 ## Display shortcuts
 
 `Mod` is the Super/Windows key. Up always targets the external monitor; Down

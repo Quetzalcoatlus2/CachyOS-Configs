@@ -15,10 +15,13 @@ human() { # $1 = bytes, $2 = suffix, $3 = separator before unit (default space)
 
 prev_rx=0
 prev_tx=0
+prev_iface=""
 first=1
 tick=0
 ssid=""
 sig=""
+band=""
+chan=""
 parent=$PPID
 while :; do
     # Stop when the waybar that started us is gone, so reloads don't leave loops behind.
@@ -27,16 +30,37 @@ while :; do
     [ "$2" = "$parent" ] || exit 0
     iface=$(ip -o route show default 2>/dev/null | awk '{print $5; exit}')
     if [ -n "$iface" ] && [ -r "/sys/class/net/$iface/statistics/rx_bytes" ]; then
-        # Wi-Fi name and signal refresh every 5 s from the cached AP list (no forced rescan).
+        # Wi-Fi name, signal and band refresh every 5 s from the cached AP list (no forced rescan).
         if [ $((tick % 5)) -eq 0 ]; then
             wifi=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null | awk -F: '$1 == "yes" { print $2 "|" $3; exit }')
-            ssid=$(printf '%s' "${wifi%|*}" | tr -d '"\\&<>')
+            # Escape quotes and backslashes instead of deleting them from the name.
+            ssid=$(printf '%s' "${wifi%|*}" | sed 's/\\/\\\\/g; s/"/\\"/g')
             sig=${wifi##*|}
+            band=""
+            chan=""
+            if command -v iw >/dev/null 2>&1; then
+                info=$(iw dev "$iface" info 2>/dev/null)
+                chan=$(printf '%s\n' "$info" | awk '/channel/ {print $2; exit}')
+                freq=$(printf '%s\n' "$info" | awk '/channel/ {f=$3; gsub(/[()]/,"",f); print f; exit}')
+                if [ -n "$freq" ]; then
+                    if [ "$freq" -ge 5925 ]; then
+                        band="6 GHz"
+                    elif [ "$freq" -ge 5000 ]; then
+                        band="5 GHz"
+                    elif [ "$freq" -ge 2400 ]; then
+                        band="2.4 GHz"
+                    fi
+                fi
+            fi
         fi
         addr=$(ip -4 -o addr show dev "$iface" 2>/dev/null | awk '{print $4; exit}')
         rx=$(cat "/sys/class/net/$iface/statistics/rx_bytes")
         tx=$(cat "/sys/class/net/$iface/statistics/tx_bytes")
-        if [ "$first" = 1 ]; then
+        if [ "$iface" != "$prev_iface" ] || [ "$rx" -lt "$prev_rx" ] || [ "$tx" -lt "$prev_tx" ]; then
+            drx=0
+            dtx=0
+            first=0
+        elif [ "$first" = 1 ]; then
             drx=0
             dtx=0
             first=0
@@ -46,6 +70,7 @@ while :; do
         fi
         prev_rx=$rx
         prev_tx=$tx
+        prev_iface=$iface
         down=$(human "$drx" "/s")
         up=$(human "$dtx" "/s")
         dbar=$(human "$drx" "" "")
@@ -57,10 +82,15 @@ while :; do
         fi
         sigtxt=${sig:+$sig%}
         text="$net🔻$dbar🔺$ubar"
-        tip="Network Connection ($iface):\n•Wi-Fi Name: ${ssid:-none}\n•Signal Quality: ${sigtxt:-n/a}\n•IP Address: ${addr:-none}\n•Download: $down\n•Upload: $up\n•Total Received (since boot): $(human "$rx" "")\n•Total Sent (since boot): $(human "$tx" "")\n\nAction: Click to launch nmtui."
+        tip="Network Connection ($iface):\n•Wi-Fi Name: ${ssid:-none}"
+        [ -n "$band" ] && tip="$tip\n•Band: $band (channel $chan)"
+        tip="$tip\n•Signal Quality: ${sigtxt:-n/a}\n•IP Address: ${addr:-none}\n•Download: $down\n•Upload: $up\n•Total Received (since boot): $(human "$rx" "")\n•Total Sent (since boot): $(human "$tx" "")\n\nAction: Click to launch nmtui."
     else
         ssid=""
         sig=""
+        band=""
+        chan=""
+        prev_iface=""
         text="🚫 offline"
         tip="No default network route.\n\nAction: Click to launch nmtui."
     fi

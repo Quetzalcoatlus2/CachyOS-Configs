@@ -46,6 +46,8 @@ Idle locking and display power-off use `swayidle` with `swaylock-effects`; the S
 
 The CachyOS tree ships `system/etc/NetworkManager/dispatcher.d/99-wifi-noscan.sh`. On a weak 5 GHz link NetworkManager's default `bgscan` (`simple:30:-70:86400`) scans every 30 s; each scan takes the radio off-channel long enough to underrun video buffers. The dispatcher clears wpa_supplicant's `bgscan` after association and reassociates once. It does not change channels or power save, and normal scans still run while disconnected or when NetworkManager explicitly requests one.
 
+The Waybar network module shows the active profile, access point, band, channel, signal level and link rate in its tooltip; the bar text keeps the profile name, signal percentage and live throughput.
+
 ## Terminal and editor shortcuts
 
 Foot maps Ctrl+C to NUL, which is the shell's set-mark key and Micro's copy key,
