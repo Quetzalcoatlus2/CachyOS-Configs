@@ -73,7 +73,11 @@ if [[ -z "$ip_addr" ]]; then
 
     if [[ -d "/sys/class/net/$iface/wireless" ]]; then
         ssid_out=$(nmcli -g GENERAL.CONNECTION dev show "$iface" 2>/dev/null)
-        [[ -n "$ssid_out" ]] && ssid="$ssid_out"
+        if [[ -n "$ssid_out" ]]; then
+            # Keep quotes and backslashes from breaking the JSON string.
+            ssid=${ssid_out//\\/\\\\}
+            ssid=${ssid//\"/\\\"}
+        fi
     fi
     printf "%s|%s|%s|%s|%s\n" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" > "$META_FILE"
 fi
