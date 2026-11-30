@@ -337,7 +337,8 @@ window#waybar label,
     font-weight: bold;
 }
 
-tooltip {
+tooltip,
+.waybar-tooltip {
     background: #000000;
     background-color: #000000;
     border: 1px solid #333333;
