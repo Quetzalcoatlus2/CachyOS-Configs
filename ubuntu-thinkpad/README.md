@@ -19,8 +19,9 @@ It uses the system Mesa libraries and XWayland 22.1.1. DisplayLink driver
 
 Waybar 0.16.0 is built with `patches/waybar-hover-tooltips.patch.gz`. GTK3 normally
 hides a tooltip as soon as the pointer leaves the bar module. The patch uses one
-shared Waybar layer-surface tooltip so the pointer can move into the tooltip
-and it closes only after leaving both the module and tooltip rectangles. Apply
+shared GTK tooltip popup so the pointer can move into the tooltip, with native
+line wrapping and margins. It closes only after leaving both the module and
+tooltip rectangles and reuses the same window instead of stacking tooltips. Apply
 the patch from the Waybar 0.16.0 source root before building:
 
 ```sh
