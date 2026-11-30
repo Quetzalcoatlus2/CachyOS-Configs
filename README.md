@@ -42,6 +42,31 @@ Restart Waybar or log out and back in to load its restored CPU sensor. The senso
 
 Idle locking and display power-off use `swayidle` with `swaylock-effects`; the Sway config starts `swayidle` at login. Install `swayidle` if it is missing.
 
+## Waybar tooltips
+
+Waybar 0.16.0 is built locally with
+`ubuntu-thinkpad/patches/waybar-hover-tooltips.patch.gz` and installed as
+`/usr/local/bin/waybar`. That path precedes `/usr/bin` in the session PATH, so
+Sway starts the patched binary. The patch keeps the tooltip visible while the
+pointer moves into it and uses a layer-shell overlay with no gap under the bar;
+`home/.config/waybar/style.css` styles its `waybar-tooltip` class.
+
+The build needs the Waybar headers, `meson`, `ninja` and `gdbus-codegen`
+(`glib2-devel`). From a Waybar 0.16.0 source tree:
+
+```sh
+gzip -dc /path/to/CachyOS-Configs/ubuntu-thinkpad/patches/waybar-hover-tooltips.patch.gz | patch -p1
+meson setup build --prefix=/usr --buildtype=release --auto-features=enabled \
+    --wrap-mode=nodownload -Dcpp_std=c++20 -Dexperimental=true \
+    -Dcava=disabled -Dtests=disabled -Dman-pages=disabled
+meson compile -C build
+sudo install -Dm755 build/waybar /usr/local/bin/waybar
+swaymsg reload
+```
+
+A Waybar package update does not replace `/usr/local/bin/waybar`; rebuild the
+patched binary after updating Waybar.
+
 ## Networking
 
 The CachyOS tree ships `system/etc/NetworkManager/dispatcher.d/99-wifi-noscan.sh`. On a weak 5 GHz link NetworkManager's default `bgscan` (`simple:30:-70:86400`) scans every 30 s; each scan takes the radio off-channel long enough to underrun video buffers. The dispatcher clears wpa_supplicant's `bgscan` after association and reassociates once. It does not change channels or power save, and normal scans still run while disconnected or when NetworkManager explicitly requests one.
