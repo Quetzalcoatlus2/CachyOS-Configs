@@ -18,9 +18,10 @@ It uses the system Mesa libraries and XWayland 22.1.1. DisplayLink driver
 6.4.0-22 and EVDI 1.15.1 were installed during verification.
 
 SwayFX 0.6.1 is built with
-`patches/swayfx-xwayland-surface-destroy.patch.gz`. The patch unlinks the
-XWayland scene destroy listener before the scene node is freed. Without it,
-GlobalProtect UI teardown can abort SwayFX with
+`patches/swayfx-xwayland-surface-destroy.patch.gz`. The patch safely unlinks and
+reinitializes the XWayland scene destroy listener exactly once, including when
+teardown begins from either SwayFX unmap or surface destruction. Without it,
+GlobalProtect UI teardown can abort or corrupt SwayFX with
 `wlr_scene_node_destroy: Assertion wl_list_empty(...) failed` and force the
 desktop session to close. Apply it from the SwayFX 0.6.1 source root before
 building:
