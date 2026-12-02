@@ -4,11 +4,19 @@ PREF="$PROFILE_DIR/Default/Preferences"
 STATE="$PROFILE_DIR/Local State"
 
 if [ -f "$PREF" ] && ! pgrep -f "brave-nightly/brave" > /dev/null; then
+  # Value 2 is "Forget me when I close this site" for every site, which erases
+  # a site's cookies and storage when its last tab closes. Turn it off, and drop
+  # any cleanup the previous session queued so startup does not wipe one last time.
   jq '.browser.custom_chrome = false
     | .brave.web_view_rounded_corners = false
     | .brave.ai_chat.enabled = false
     | .brave.today.opted_in = false
-    | .brave.rewards.enabled = false' "$PREF" > "${PREF}.tmp" && mv "${PREF}.tmp" "$PREF"
+    | .brave.rewards.enabled = false
+    | if (.profile.default_content_setting_values.brave_remember_1p_storage // 0) == 2
+      then .profile.default_content_setting_values.brave_remember_1p_storage = 1
+        | .ephemeral_storage.first_party_storage_origins_to_cleanup = []
+      else .
+      end' "$PREF" > "${PREF}.tmp" && mv "${PREF}.tmp" "$PREF"
 fi
 if [ -f "$STATE" ] && ! pgrep -f "brave-nightly/brave" > /dev/null; then
   jq '.performance_tuning.high_efficiency_mode.state = 2
