@@ -49,7 +49,10 @@ Waybar 0.16.0 is built locally with
 `/usr/local/bin/waybar`. That path precedes `/usr/bin` in the session PATH, so
 Sway starts the patched binary. The patch keeps the tooltip visible while the
 pointer moves into it and uses a layer-shell overlay with no gap under the bar;
-`home/.config/waybar/style.css` styles its `waybar-tooltip` class.
+`home/.config/waybar/style.css` styles its `waybar-tooltip` class. A workspace
+or output focus change dismisses the tooltip even when the pointer stays over
+the old bar, and a periodic check catches an owner that moves or disappears
+without a pointer leave event.
 
 The build needs the Waybar headers, `meson`, `ninja` and `gdbus-codegen`
 (`glib2-devel`). From a Waybar 0.16.0 source tree:

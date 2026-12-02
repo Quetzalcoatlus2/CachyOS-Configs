@@ -22,8 +22,10 @@ hides a tooltip as soon as the pointer leaves the bar module. The patch uses one
 shared GTK layer-shell overlay so the pointer can move into the tooltip, with
 native line wrapping and margins and no gap below the bar. It closes only after
 leaving both the module and tooltip rectangles and reuses the same window instead
-of stacking tooltips. Apply the patch from the Waybar 0.16.0 source root before
-building:
+of stacking tooltips. A workspace or output focus change dismisses it even when
+the pointer stays over the old bar, and a periodic check handles an owner that
+moves or disappears without a leave event. Apply the patch from the Waybar
+0.16.0 source root before building:
 
 ```sh
 gzip -dc /path/to/ubuntu-thinkpad/patches/waybar-hover-tooltips.patch.gz | git apply
