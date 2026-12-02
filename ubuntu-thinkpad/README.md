@@ -17,6 +17,19 @@ with a newer header passed as an include override.
 It uses the system Mesa libraries and XWayland 22.1.1. DisplayLink driver
 6.4.0-22 and EVDI 1.15.1 were installed during verification.
 
+SwayFX 0.6.1 is built with
+`patches/swayfx-xwayland-surface-destroy.patch.gz`. The patch unlinks the
+XWayland scene destroy listener before the scene node is freed. Without it,
+GlobalProtect UI teardown can abort SwayFX with
+`wlr_scene_node_destroy: Assertion wl_list_empty(...) failed` and force the
+desktop session to close. Apply it from the SwayFX 0.6.1 source root before
+building:
+
+```sh
+gzip -dc /path/to/ubuntu-thinkpad/patches/swayfx-xwayland-surface-destroy.patch.gz | git apply
+meson compile -C build
+```
+
 Waybar 0.16.0 is built with `patches/waybar-hover-tooltips.patch.gz`. GTK3 normally
 hides a tooltip as soon as the pointer leaves the bar module. The patch uses one
 shared GTK layer-shell overlay so the pointer can move into the tooltip, with
