@@ -19,11 +19,12 @@ It uses the system Mesa libraries and XWayland 22.1.1. DisplayLink driver
 
 SwayFX 0.6.1 is built with
 `patches/swayfx-xwayland-surface-destroy.patch.gz`. The patch safely unlinks and
-reinitializes the XWayland scene destroy listener exactly once, and defers scene
-node destruction until the active Wayland unmap dispatch has finished. Without
-it, GlobalProtect UI teardown can abort or use freed scene nodes and force the
-desktop session to close. Apply it from the SwayFX 0.6.1 source root before
-building:
+reinitializes the XWayland scene destroy listeners exactly once, invalidates
+surface and image-capture scene pointers when wlroots destroys them, and defers
+owned scene teardown until the active Wayland unmap dispatch has finished.
+Without it, GlobalProtect UI teardown can abort or use freed scene nodes and
+force the desktop session to close. Apply it from the SwayFX 0.6.1 source root
+before building:
 
 ```sh
 gzip -dc /path/to/ubuntu-thinkpad/patches/swayfx-xwayland-surface-destroy.patch.gz | git apply
