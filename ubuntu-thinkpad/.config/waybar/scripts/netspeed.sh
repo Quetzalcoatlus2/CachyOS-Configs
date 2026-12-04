@@ -82,7 +82,12 @@ while :; do
         fi
         sigtxt=${sig:+$sig%}
         text="$net🔻$dbar🔺$ubar"
-        tip="Network Connection ($iface):\n•Wi-Fi Name: ${ssid:-none}"
+        if [ -n "$ssid" ]; then
+            net_icon="📶"
+        else
+            net_icon="🌐"
+        fi
+        tip="$net_icon Network Connection ($iface):\n•Wi-Fi Name: ${ssid:-none}"
         [ -n "$band" ] && tip="$tip\n•Band: $band (channel $chan)"
         tip="$tip\n•Signal Quality: ${sigtxt:-n/a}\n•IP Address: ${addr:-none}\n•Download: $down\n•Upload: $up\n•Total Received (since boot): $(human "$rx" "")\n•Total Sent (since boot): $(human "$tx" "")\n\nAction: Click to launch nmtui."
     else
@@ -92,7 +97,7 @@ while :; do
         chan=""
         prev_iface=""
         text="🚫 offline"
-        tip="No default network route.\n\nAction: Click to launch nmtui."
+        tip="🚫 No default network route.\n\nAction: Click to launch nmtui."
     fi
     printf '{"text": "%s", "tooltip": "%s"}\n' "$text" "$tip"
     tick=$((tick + 1))

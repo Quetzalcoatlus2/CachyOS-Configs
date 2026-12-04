@@ -19,13 +19,13 @@ import sys
 print(json.dumps({
     "text": "📦?",
     "class": "error",
-    "tooltip": html.escape(f"APT update check failed (exit {sys.argv[1]}):\n{sys.argv[2]}"),
+    "tooltip": html.escape(f"📦 APT update check failed (exit {sys.argv[1]}):\n{sys.argv[2]}"),
 }))
 PY
     exit 0
 fi
 n=$(printf '%s\n' "$output" | awk '/^Inst / {n++} END {print n+0}')
-tip="System Package Synchronization:
+tip="📦 System Package Synchronization:
 •Available Updates: $n packages pending
 •Frequency: Checked hourly using local APT indexes
 

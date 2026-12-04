@@ -14,5 +14,5 @@ END {
     cls = ""
     if (pct >= 90) cls = "critical"
     else if (pct >= 75) cls = "warning"
-    printf "{\"text\": \"🧠%d%%\", \"class\": \"%s\", \"tooltip\": \"Memory Allocation:\\n•Physical RAM Used: %.1f GB / %.1f GB (%d%%)\\n•Available Memory: %.1f GB\\n•Swap Allocation: %.1f GB / %.1f GB (%d%%)\\n\\nAction: Click to launch btop.\"}\n", pct, cls, used / 1048576, total / 1048576, pct, avail / 1048576, swu / 1048576, swt / 1048576, swpct
+    printf "{\"text\": \"🧠%d%%\", \"class\": \"%s\", \"tooltip\": \"🧠 Memory Allocation:\\n•Physical RAM Used: %.1f GB / %.1f GB (%d%%)\\n•Available Memory: %.1f GB\\n•Swap Allocation: %.1f GB / %.1f GB (%d%%)\\n\\nAction: Click to launch btop.\"}\n", pct, cls, used / 1048576, total / 1048576, pct, avail / 1048576, swu / 1048576, swt / 1048576, swpct
 }' /proc/meminfo

@@ -9,8 +9,8 @@ This section is the handoff record between the personal CachyOS agent and the
 Ubuntu agent. Update it on every remote pull, including a note for each relevant
 change that was deployed, deferred, or intentionally skipped.
 
-- Last full sync: `2026-12-04`; Ubuntu side integrated the CachyOS click-dismiss
-  change through `9c96259`.
+- Last full sync: `2026-12-04`; Ubuntu side integrated through `9c96259` plus
+  the portable tooltip-icon work from CachyOS commit `90b4baa`.
 - CachyOS pull: fetched `3c64508` and `d950c3a` (stock Sway 1.12 plus this
   ledger), then rebased the local Waybar click-dismiss commit as `5f5cbc3`.
 - Applied to Ubuntu: rebuilt Waybar 0.16.0 from the updated
@@ -19,6 +19,18 @@ change that was deployed, deferred, or intentionally skipped.
   dismisses it; clicking an owning module also dismisses it without consuming
   the module's press, and leaving/re-entering allows the tooltip to open again.
   All three Waybar test suites passed.
+- Tooltip parity audit: all shared CachyOS tooltip headings now use the same
+  emoji or dynamic `{icon}` prefix on Ubuntu. Ported compatible calendar,
+  media, thermal, CPU, memory, disk, network, audio, microphone, brightness,
+  battery, update, idle-inhibitor, power and notification tooltips while
+  preserving Ubuntu sensor paths, APT wording, Wi-Fi metadata and actions.
+  `Noto Color Emoji` is an explicit fallback font for Waybar.
+- Cross-host feature audit: every CachyOS Sway binding key is present on Ubuntu,
+  and every portable Waybar module has either the same module or an explicitly
+  listed Ubuntu equivalent (`custom/network` → `custom/netspeed`,
+  `custom/calendar` → `custom/clock`, and custom memory/disk widgets). The only
+  differently named Waybar helper scripts are intentional replacements for the
+  CachyOS AUR/package/network implementations.
 - User config on disk: all 59 tracked files under `ubuntu-thinkpad/.config` and
   `ubuntu-thinkpad/.local` match their live `$HOME` counterparts.
 - Live Waybar: the click-dismiss patched 0.16.0 binary is running with SHA-256
