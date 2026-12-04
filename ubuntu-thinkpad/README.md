@@ -3,6 +3,35 @@
 Working setup: Intel laptop panel plus Eizo EV2316W through a ThinkPad Hybrid
 USB-C/USB-A DisplayLink dock (DUD9011D1), on Ubuntu 22.04.
 
+## Live Ubuntu deployment ledger
+
+This section is the handoff record between the personal CachyOS agent and the
+Ubuntu agent. Update it on every remote pull, including a note for each relevant
+change that was deployed, deferred, or intentionally skipped.
+
+- Last full sync: `2026-12-04`; reviewed the remote implementation through
+  `3c64508`.
+- Remote result: no additional commits were available after the stock-Sway
+  switch, so there was nothing new to port from that pull.
+- User config on disk: all 59 tracked files under `ubuntu-thinkpad/.config` and
+  `ubuntu-thinkpad/.local` match their live `$HOME` counterparts.
+- Live Waybar: the patched 0.16.0 binary is running with SHA-256
+  `e8e4b8205fde3327311c5008be7add8bc3cad42924434c84b9d31e593b7459db`;
+  config, style and scripts match the repository.
+- Live idle handling: `swayidle` is running with a 3600-second lock timeout and
+  a 3900-second display-power timeout.
+- Verified system files: the Wi-Fi dispatcher, suspend-then-hibernate systemd
+  drop-in, and battery helper match the repository.
+- Installed but not active yet: the launcher and Sway config now select stock
+  Sway 1.12. The currently running compositor is still the previous SwayFX
+  process; stock Sway activates at the next normal logout/login or compositor
+  restart. The replacement binary and config are already installed on disk.
+- Not independently verified from the user account: root-owned Micro files under
+  `system/root`; these require the documented privileged install step.
+- Intentionally not deployed to Ubuntu: the personal CachyOS system tree,
+  Paru/AUR and CachyOS firmware/bootloader policy, Fish, Shelly and OpenCode
+  workflows, because those packages or host assumptions do not exist here.
+
 ## Prerequisites
 
 The launcher uses a separately built stock Sway 1.12 / wlroots 0.20 prefix at
