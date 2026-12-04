@@ -38,12 +38,15 @@ change that was deployed, deferred, or intentionally skipped.
 - Pending Ubuntu deploy: the new `scripts/media-idle-inhibit.sh` and its Sway
   `exec` line were added on CachyOS after this pull. Pull them, restart
   `swayidle`, start the media daemon, and confirm `systemd-inhibit --list`
-  shows `sway-media-idle` while audio plays. The 3600/3900 timeouts are already
-  live; the inhibitor keeps playback from triggering them.
+  shows `sway-media-idle` during playback and releases it on pause/stop. The
+  3600/3900 timeouts are already live; the inhibitor keeps active playback from
+  triggering them.
 - CachyOS live verification: `swayidle` restarted with 3600/3900. The media
   daemon held the idle inhibitor during Brave playback and swayidle logged
-  `Not enabling timeouts: idle inhibitor found`; stopping the daemon released
-  the inhibitor and a test swayidle re-enabled its timeouts.
+  `Not enabling timeouts: idle inhibitor found`. Pausing released it, resuming
+  held it again; a non-MPRIS audio test also held and then released the
+  inhibitor. The paused-browser sink staying RUNNING is why MPRIS status takes
+  precedence over sink state.
 - User config on disk: all 59 tracked files under `ubuntu-thinkpad/.config` and
   `ubuntu-thinkpad/.local` match their live `$HOME` counterparts.
 - Live Waybar: the click-dismiss patched 0.16.0 binary is running with SHA-256
@@ -120,13 +123,16 @@ The config and Waybar power menu explicitly select the private executables and
 library path. Super+Ctrl+L or Super+Shift+L locks immediately; idle handling locks after 3600 seconds,
 powers displays off after 3900 seconds, restores power on activity, and locks before
 sleep. `media-idle-inhibit.sh` starts with Sway and holds a logind idle inhibitor
-while a sink is running or an MPRIS player is playing. Swayidle watches logind's
-`BlockInhibited` property and disables its timeouts for the duration, so video
-and music playback never lock the screen or power off the display. The inhibitor
-covers idle only; `before-sleep` locking still applies. Sway's `exec` startup
-commands do not restart on config reload: after changing the idle command or the
-media inhibitor, restart those daemons once or start a new session, avoiding
-duplicate instances.
+while an MPRIS player is playing or another uncorked audio stream is active.
+Streams owned by paused MPRIS players are ignored, so a paused video does not
+keep the session awake. Swayidle watches logind's `BlockInhibited` property and
+disables its timeouts for the duration, so video and music playback never lock
+the screen or power off the display. The inhibitor covers idle only;
+`before-sleep` locking still applies. The private swayidle build must include
+systemd support (`ldd $HOME/.local/opt/sway-1.12/bin/swayidle | grep libsystemd`);
+otherwise it cannot see logind inhibitors. Sway's `exec` startup commands do not
+restart on config reload: after changing the idle command or the media inhibitor,
+restart those daemons once or start a new session, avoiding duplicate instances.
 
 ## Session
 

@@ -1,11 +1,13 @@
 #!/bin/sh
 # Keep the session awake while audio or MPRIS media is playing.
 #
-# Holds a logind "idle" inhibitor while a sink is running or an MPRIS player is
-# playing. swayidle (built with systemd support) watches logind's BlockInhibited
-# property, disables its idle timeouts while the inhibitor is held, and
-# re-enables them when playback stops. The inhibitor only covers idle, so
-# before-sleep locking still works.
+# Holds a logind "idle" inhibitor while an MPRIS player is playing or another
+# uncorked audio stream is active. Streams owned by paused MPRIS players are
+# ignored: browsers keep their sink RUNNING while a video is paused, and that
+# must not block idle. swayidle (built with systemd support) watches logind's
+# BlockInhibited property, disables its idle timeouts while the inhibitor is
+# held, and re-enables them when playback stops. The inhibitor only covers
+# idle, so before-sleep locking still works.
 
 set -u
 
@@ -37,16 +39,61 @@ trap cleanup EXIT
 trap 'exit 0' INT TERM
 
 playing() {
-    if command -v pactl >/dev/null 2>&1; then
-        if pactl list sinks 2>/dev/null | grep -q '^[[:space:]]*State: RUNNING$'; then
-            return 0
-        fi
-    fi
+    mpris_names=
+
+    # A browser can keep its sink RUNNING while a video is paused, so sink
+    # state alone is not enough. MPRIS status is authoritative for players
+    # that expose it; uncorked streams owned by those players are ignored.
     if command -v playerctl >/dev/null 2>&1; then
-        if playerctl -a status 2>/dev/null | grep -qx 'Playing'; then
-            return 0
-        fi
+        for player in $(playerctl -l 2>/dev/null); do
+            case "$player" in
+                *.*) mpris_names="$mpris_names $(printf '%s' "${player%%.*}" | tr '[:upper:]' '[:lower:]')" ;;
+                *) mpris_names="$mpris_names $(printf '%s' "$player" | tr '[:upper:]' '[:lower:]')" ;;
+            esac
+            if [ "$(playerctl -p "$player" status 2>/dev/null)" = "Playing" ]; then
+                return 0
+            fi
+        done
     fi
+
+    if command -v pactl >/dev/null 2>&1; then
+        pactl list sink-inputs 2>/dev/null | awk -v names="$mpris_names" '
+            function is_mpris(app,   i, n, parts) {
+                n = split(names, parts, " ")
+                for (i = 1; i <= n; i++)
+                    if (parts[i] != "" && index(app, parts[i]) > 0)
+                        return 1
+                return 0
+            }
+            function flush() {
+                if (started && corked == "no" && app != "" && !is_mpris(app))
+                    active = 1
+            }
+            /^Sink Input #/ {
+                flush()
+                started = 1
+                app = ""
+                corked = ""
+                next
+            }
+            /^[[:space:]]*Corked:/ {
+                corked = $2
+                next
+            }
+            /application\.name = / {
+                app = tolower($0)
+                sub(/^.*application\.name = "/, "", app)
+                sub(/".*$/, "", app)
+                next
+            }
+            END {
+                flush()
+                exit active ? 0 : 1
+            }
+        '
+        return $?
+    fi
+
     return 1
 }
 

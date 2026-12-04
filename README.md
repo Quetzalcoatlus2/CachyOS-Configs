@@ -43,9 +43,11 @@ Restart Waybar or log out and back in to load its restored CPU sensor. The senso
 Idle locking and display power-off use `swayidle` with `swaylock-effects`; the
 Sway config starts `swayidle` at login, locks after one hour of inactivity and
 turns displays off five minutes later. `~/.config/sway/scripts/media-idle-inhibit.sh`
-holds a logind idle inhibitor while audio or MPRIS media is playing, so YouTube
-and music playback never trigger the lock or display timeout. Install `swayidle`
-if it is missing; the inhibitor relies on its systemd support.
+holds a logind idle inhibitor while MPRIS media is playing or another uncorked
+audio stream is active, so YouTube and music playback never trigger the lock or
+display timeout. Streams owned by paused MPRIS players are ignored, so a paused
+video does not keep the session awake. Install `swayidle` if it is missing; the
+inhibitor relies on its systemd support.
 
 ## Waybar tooltips
 
