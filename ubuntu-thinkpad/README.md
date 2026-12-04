@@ -24,7 +24,10 @@ change that was deployed, deferred, or intentionally skipped.
   media, thermal, CPU, memory, disk, network, audio, microphone, brightness,
   battery, update, idle-inhibitor, power and notification tooltips while
   preserving Ubuntu sensor paths, APT wording, Wi-Fi metadata and actions.
-  `Noto Color Emoji` is an explicit fallback font for Waybar.
+  The existing `monospace` font declaration remains in place: an attempted
+  global `Noto Color Emoji` fallback changed overall module geometry, so it was
+  reverted after a full-bar screenshot check. GTK already resolves Noto emoji
+  glyph fallback without overriding the bar font.
 - Cross-host feature audit: every CachyOS Sway binding key is present on Ubuntu,
   and every portable Waybar module has either the same module or an explicitly
   listed Ubuntu equivalent (`custom/network` → `custom/netspeed`,
