@@ -1,7 +1,6 @@
 #!/bin/sh
 
-prefix="$HOME/.local/opt/swayfx"
-wlroots_prefix="$HOME/.local/opt/sway-1.12"
+prefix="$HOME/.local/opt/sway-1.12"
 state="$HOME/.local/state/sway-displaylink-debug"
 intel_device=$(readlink -f /dev/dri/by-path/pci-0000:00:02.0-card) || exit 1
 export WLR_DRM_DEVICES="$intel_device"
@@ -12,10 +11,10 @@ for connector in /sys/class/drm/card*-DVI*; do
 	export WLR_DRM_DEVICES="$intel_device:/dev/dri/${connector_name%%-*}"
 	break
 done
-export PATH="$prefix/bin:$wlroots_prefix/bin:$HOME/.local/bin:$PATH"
+export PATH="$prefix/bin:$HOME/.local/bin:$PATH"
 # Sway's libraries go to the dynamic loader, not into LD_LIBRARY_PATH, so the
 # applications sway starts do not inherit the override.
-sway_libs="$prefix/lib/x86_64-linux-gnu:$wlroots_prefix/lib"
+sway_libs="$prefix/lib"
 loader=/lib64/ld-linux-x86-64.so.2
 export XLOCALEDIR=/usr/share/X11/locale
 export WLR_RENDER_DRM_DEVICE=/dev/dri/by-path/pci-0000:00:02.0-render

@@ -5,31 +5,22 @@ USB-C/USB-A DisplayLink dock (DUD9011D1), on Ubuntu 22.04.
 
 ## Prerequisites
 
-The launcher requires a separately built swayfx stack at
-`$HOME/.local/opt/swayfx` (swayfx 0.6.1 with scenefx 0.5) on top of the private
-Sway 1.12 / wlroots 0.20 prefix at `$HOME/.local/opt/sway-1.12`; it does not use
-Ubuntu's Sway 1.7. The sway-1.12 prefix supplies wlroots 0.20.0 with XWayland
+The launcher uses a separately built stock Sway 1.12 / wlroots 0.20 prefix at
+`$HOME/.local/opt/sway-1.12`; it does not use Ubuntu's Sway 1.7. The prefix
+supplies wlroots 0.20.0 with XWayland
 enabled, Wayland 1.24.0, wayland-protocols 1.47, libdrm 2.4.130, xkbcommon 1.8.0,
 Pixman 0.46.4, libdisplay-info 0.4.0, libinput 1.26.2, XCB 1.17.0, and
-xcb-util-wm 0.4.2 (`xcb-ewmh`, `xcb-icccm`). The swayfx build uses GNU m4 1.4.21
-for xcb-util-wm. The build works around Ubuntu's older Khronos `GLES2/gl2ext.h`
-with a newer header passed as an include override.
+xcb-util-wm 0.4.2 (`xcb-ewmh`, `xcb-icccm`). The build uses GNU m4 1.4.21 for
+xcb-util-wm and works around Ubuntu's older Khronos `GLES2/gl2ext.h` with a
+newer header passed as an include override.
 It uses the system Mesa libraries and XWayland 22.1.1. DisplayLink driver
 6.4.0-22 and EVDI 1.15.1 were installed during verification.
 
-SwayFX 0.6.1 is built with
-`patches/swayfx-xwayland-surface-destroy.patch.gz`. The patch safely unlinks and
-reinitializes the XWayland scene destroy listeners exactly once, invalidates
-surface and image-capture scene pointers when wlroots destroys them, and defers
-owned scene teardown until the active Wayland unmap dispatch has finished.
-Without it, GlobalProtect UI teardown can abort or use freed scene nodes and
-force the desktop session to close. Apply it from the SwayFX 0.6.1 source root
-before building:
-
-```sh
-gzip -dc /path/to/ubuntu-thinkpad/patches/swayfx-xwayland-surface-destroy.patch.gz | git apply
-meson compile -C build
-```
+The launcher intentionally uses stock Sway instead of SwayFX/SceneFX. Repeated
+XWayland scene-lifecycle crashes affected unrelated clients, including Teams,
+even when SceneFX destroy guards were applied. This configuration only used the
+SwayFX-specific `corner_radius 0` setting, so removing it leaves the rendered
+desktop unchanged while avoiding the crashing forked scene implementation.
 
 Waybar 0.16.0 is built with `patches/waybar-hover-tooltips.patch.gz`. GTK3 normally
 hides a tooltip as soon as the pointer leaves the bar module. The patch uses one
@@ -65,8 +56,8 @@ A PAM file installed inside the private prefix does not replace the system PAM
 policy. Do not bypass authentication or protocol safety checks.
 
 The config and Waybar power menu explicitly select the private executables and
-library path. Super+Ctrl+L or Super+Shift+L locks immediately; idle handling locks after 600 seconds,
-powers displays off after 900 seconds, restores power on activity, and locks before
+library path. Super+Ctrl+L or Super+Shift+L locks immediately; idle handling locks after 3600 seconds,
+powers displays off after 3900 seconds, restores power on activity, and locks before
 sleep. Sway's `exec` startup commands do not restart on config reload: after changing
 the idle command, restart that daemon once or start a new session, avoiding duplicate
 instances. The updated daemon was already started manually in the current session.
