@@ -9,18 +9,20 @@ This section is the handoff record between the personal CachyOS agent and the
 Ubuntu agent. Update it on every remote pull, including a note for each relevant
 change that was deployed, deferred, or intentionally skipped.
 
-- Last full sync: `2026-12-04`; Ubuntu side reviewed through `3c64508`.
+- Last full sync: `2026-12-04`; Ubuntu side integrated the CachyOS click-dismiss
+  change through `9c96259`.
 - CachyOS pull: fetched `3c64508` and `d950c3a` (stock Sway 1.12 plus this
   ledger), then rebased the local Waybar click-dismiss commit as `5f5cbc3`.
-- Pending Ubuntu rebuild: Waybar 0.16.0 with the updated
-  `patches/waybar-hover-tooltips.patch.gz`. The live hash below predates click
-  dismissal; rebuild, install to `/usr/local/bin/waybar`, restart Waybar, and
-  verify that clicking the tooltip or its owning module dismisses it while the
-  module action still runs. The SwayFX patch and rebuild are no longer needed.
+- Applied to Ubuntu: rebuilt Waybar 0.16.0 from the updated
+  `patches/waybar-hover-tooltips.patch.gz`, installed it at
+  `/home/ABO4198/.local/bin/waybar`, and restarted Waybar. Clicking the tooltip
+  dismisses it; clicking an owning module also dismisses it without consuming
+  the module's press, and leaving/re-entering allows the tooltip to open again.
+  All three Waybar test suites passed.
 - User config on disk: all 59 tracked files under `ubuntu-thinkpad/.config` and
   `ubuntu-thinkpad/.local` match their live `$HOME` counterparts.
-- Live Waybar at last Ubuntu sync: the patched 0.16.0 binary was running with
-  SHA-256 `e8e4b8205fde3327311c5008be7add8bc3cad42924434c84b9d31e593b7459db`;
+- Live Waybar: the click-dismiss patched 0.16.0 binary is running with SHA-256
+  `8bc8fe9bad9ea9be7215d22be1046da6d750d3a2f55c22fe7b49948eee3fbcf8`;
   config, style and scripts match the repository.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
