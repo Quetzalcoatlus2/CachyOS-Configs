@@ -9,8 +9,9 @@ This section is the handoff record between the personal CachyOS agent and the
 Ubuntu agent. Update it on every remote pull, including a note for each relevant
 change that was deployed, deferred, or intentionally skipped.
 
-- Last full sync: `2026-12-04`; Ubuntu side integrated through `9c96259` plus
-  the portable tooltip-icon work from CachyOS commit `90b4baa`.
+- Last full sync: `2026-12-04`; Ubuntu side integrated through `c951dcd`
+  (Waybar click dismissal and tooltip parity) on top of `9c96259`. CachyOS
+  then added the media idle inhibitor; Ubuntu deploy is pending.
 - CachyOS pull: fetched `3c64508` and `d950c3a` (stock Sway 1.12 plus this
   ledger), then rebased the local Waybar click-dismiss commit as `5f5cbc3`.
 - Applied to Ubuntu: rebuilt Waybar 0.16.0 from the updated
@@ -34,6 +35,15 @@ change that was deployed, deferred, or intentionally skipped.
   `custom/calendar` → `custom/clock`, and custom memory/disk widgets). The only
   differently named Waybar helper scripts are intentional replacements for the
   CachyOS AUR/package/network implementations.
+- Pending Ubuntu deploy: the new `scripts/media-idle-inhibit.sh` and its Sway
+  `exec` line were added on CachyOS after this pull. Pull them, restart
+  `swayidle`, start the media daemon, and confirm `systemd-inhibit --list`
+  shows `sway-media-idle` while audio plays. The 3600/3900 timeouts are already
+  live; the inhibitor keeps playback from triggering them.
+- CachyOS live verification: `swayidle` restarted with 3600/3900. The media
+  daemon held the idle inhibitor during Brave playback and swayidle logged
+  `Not enabling timeouts: idle inhibitor found`; stopping the daemon released
+  the inhibitor and a test swayidle re-enabled its timeouts.
 - User config on disk: all 59 tracked files under `ubuntu-thinkpad/.config` and
   `ubuntu-thinkpad/.local` match their live `$HOME` counterparts.
 - Live Waybar: the click-dismiss patched 0.16.0 binary is running with SHA-256
@@ -109,9 +119,14 @@ policy. Do not bypass authentication or protocol safety checks.
 The config and Waybar power menu explicitly select the private executables and
 library path. Super+Ctrl+L or Super+Shift+L locks immediately; idle handling locks after 3600 seconds,
 powers displays off after 3900 seconds, restores power on activity, and locks before
-sleep. Sway's `exec` startup commands do not restart on config reload: after changing
-the idle command, restart that daemon once or start a new session, avoiding duplicate
-instances. The updated daemon was already started manually in the current session.
+sleep. `media-idle-inhibit.sh` starts with Sway and holds a logind idle inhibitor
+while a sink is running or an MPRIS player is playing. Swayidle watches logind's
+`BlockInhibited` property and disables its timeouts for the duration, so video
+and music playback never lock the screen or power off the display. The inhibitor
+covers idle only; `before-sleep` locking still applies. Sway's `exec` startup
+commands do not restart on config reload: after changing the idle command or the
+media inhibitor, restart those daemons once or start a new session, avoiding
+duplicate instances.
 
 ## Session
 

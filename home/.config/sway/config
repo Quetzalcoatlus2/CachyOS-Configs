@@ -361,7 +361,9 @@ exec dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSO
 exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 
 # Power and idle management
-exec swayidle -w timeout 600 'swaylock -f -c 000000' timeout 900 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' before-sleep 'swaylock -f -c 000000'
+# Lock after one hour of inactivity; keep the session awake while media plays.
+exec ~/.config/sway/scripts/media-idle-inhibit.sh
+exec swayidle -w timeout 3600 'swaylock -f -c 000000' timeout 3900 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' before-sleep 'swaylock -f -c 000000'
 
 # Power menu and lock bindings
 bindsym $mod+Shift+Escape exec ~/.config/waybar/scripts/power-menu.sh

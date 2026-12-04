@@ -35,6 +35,9 @@ exec_always $HOME/.config/sway/scripts/battery-full-notify.sh
 bindsym $mod+n exec $HOME/.local/bin/makoctl restore
 bindsym $mod+Shift+n exec $HOME/.local/bin/makoctl dismiss -a
 exec dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_DESKTOP=sway
+# Keep the session awake while media is playing; swayidle disables its
+# timeouts while the logind idle inhibitor is held.
+exec $HOME/.config/sway/scripts/media-idle-inhibit.sh
 exec env LD_LIBRARY_PATH=$HOME/.local/opt/sway-1.12/lib $HOME/.local/opt/sway-1.12/bin/swayidle -w timeout 3600 'env LD_LIBRARY_PATH=$HOME/.local/opt/sway-1.12/lib $HOME/.local/opt/sway-1.12/bin/swaylock -f -c 000000' timeout 3900 'swaymsg "output * power off"' resume 'sg video -c "$HOME/.config/waybar/scripts/brightness.sh wake"' before-sleep 'env LD_LIBRARY_PATH=$HOME/.local/opt/sway-1.12/lib $HOME/.local/opt/sway-1.12/bin/swaylock -f -c 000000'
 exec $HOME/.config/waybar/scripts/sway-browser-fullscreen.sh
 
