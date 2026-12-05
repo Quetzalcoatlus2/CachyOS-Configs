@@ -13,7 +13,7 @@ bash sync.sh deploy
 bash sync.sh setup-timers
 ```
 
-Only Git-tracked regular files under home/ and system/ are deployed. Untracked files are ignored; review and git add intended configuration files before deploying them. Executable permissions come from the Git index, not a blanket chmod. Validation checks shell syntax, Zsh syntax, Python-script parsing, duplicate JSON keys and Sway config syntax. It is not a full runtime test.
+Only Git-tracked regular files under home/ and system/ are deployed. Untracked files are ignored; review and git add intended configuration files before deploying them. Executable permissions come from the Git index, not a blanket chmod. Validation checks shell and Zsh syntax, Python parsing, JSONC keys, Sway configs and duplicate bindings, foot configs, Waybar module and script references, shared Sway script parity, and the Ubuntu ThinkPad tree. It is not a full runtime test.
 
 Deploy backs up each overwritten file under the printed private state directory and records destination paths in manifest.tsv. originally-absent.txt records newly created destinations. Backups mirror the repository paths. Deployment is not transactional and does not perform automatic rollback; restore the affected backup files to their recorded destinations if necessary. System backups may require sudo to read or restore. collect also backs up repository files before replacing them.
 
