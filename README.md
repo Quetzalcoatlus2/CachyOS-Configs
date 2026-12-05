@@ -81,6 +81,29 @@ swaymsg reload
 A Waybar package update does not replace `/usr/local/bin/waybar`; rebuild the
 patched binary after updating Waybar.
 
+## Background polling
+
+The long-running helpers are sized for a full session, not a benchmark:
+
+- `custom/calendar` is one continuous Python process. It prints the seconds
+  label every second but rebuilds the calendar grid and world clock only when
+  the minute changes. Keep `interval` off this module; without it Waybar treats
+  the script as continuous and `restart-interval` restarts it after a crash.
+- `custom/audio-output` polls every 5 seconds. It uses `pactl -f json` with a
+  text fallback so older `pactl` versions still work.
+- `media-idle-inhibit.sh` polls every 2 seconds. One `playerctl` call returns
+  every player's status, and a Playing player returns before PipeWire is
+  queried. The sink check and the MPRIS exclusion are unchanged.
+- Network throughput stays at 1 second, notifications at 2, CPU, memory and
+  temperature at 2, disk at 30, battery at 10, and the update check at 1 hour.
+  The ThinkPad `custom/netspeed` helper loops itself at 1 second.
+
+On the Ryzen host these changes reduced the Waybar process tree from about 20%
+to about 14% of one CPU core in an idle session, and the media daemon from
+about 3.2% to about 1.2%. The bar's own redraw remains the largest part; the
+seconds clock is deliberate. Restart Waybar (Super+Shift+W) after changing the
+calendar script, because a Sway config reload does not restart it.
+
 ## Networking
 
 The CachyOS tree ships `system/etc/NetworkManager/dispatcher.d/99-wifi-noscan.sh`. On a weak 5 GHz link NetworkManager's default `bgscan` (`simple:30:-70:86400`) scans every 30 s; each scan takes the radio off-channel long enough to underrun video buffers. The dispatcher clears wpa_supplicant's `bgscan` after association and reassociates once. It does not change channels or power save, and normal scans still run while disconnected or when NetworkManager explicitly requests one.

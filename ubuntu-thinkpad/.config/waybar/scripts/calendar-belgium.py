@@ -1,130 +1,53 @@
 #!/usr/bin/env python3
-import json as _json_mod
-import re as _re_mod
-from datetime import datetime as _dt_cls, timezone as _tz_cls
-from zoneinfo import ZoneInfo as _ZoneInfo
+# Waybar calendar/clock module.
+#
+# Waybar treats a custom script without an interval as a continuous script and
+# reads one JSON update per line.  The seconds label changes every second, but
+# the calendar grid and world clock only change once a minute, so keep the
+# process alive and rebuild the expensive markup only when the minute rolls
+# over.  This replaces a full Python start-up (and calendar build) every second.
+import calendar
+import datetime
+import json
+import os
+import re
+import sys
+import time
+from zoneinfo import ZoneInfo
 
-_orig_dumps = _json_mod.dumps
+MONTH_NAMES = [
+    "", "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+
+WORLD_CLOCK_HUBS = [
+    ("Honolulu", "Pacific/Honolulu"), ("Los Angeles", "America/Los_Angeles"),
+    ("Chicago", "America/Chicago"), ("New York", "America/New_York"),
+    ("Buenos Aires", "America/Argentina/Buenos_Aires"), ("São Paulo", "America/Sao_Paulo"),
+    ("Lisbon", "Europe/Lisbon"), ("London", "Europe/London"),
+    ("Brussels", "Europe/Brussels"), ("Bucharest", "Europe/Bucharest"),
+    ("Cairo", "Africa/Cairo"), ("Istanbul", "Europe/Istanbul"),
+    ("Dubai", "Asia/Dubai"), ("Karachi", "Asia/Karachi"),
+    ("Bangkok", "Asia/Bangkok"), ("Jakarta", "Asia/Jakarta"),
+    ("Beijing", "Asia/Shanghai"), ("Hong Kong", "Asia/Hong_Kong"),
+    ("Perth", "Australia/Perth"), ("Singapore", "Asia/Singapore"),
+    ("Taipei", "Asia/Taipei"), ("Seoul", "Asia/Seoul"),
+    ("Tokyo", "Asia/Tokyo"), ("Sydney", "Australia/Sydney"),
+]
 
 
-def _compact_markup(markup):
+def compact_markup(markup):
     # GTK3 tooltips wrap the label at 70 characters.  The 4x3 calendar grid
     # and the world clock are wider than that, so make visible spaces
     # non-breaking to preserve the monospace alignment.  Blank lines are
     # dropped so the complete tooltip fits on screen.
-    parts = _re_mod.split(r"(<[^>]+>)", markup)
+    parts = re.split(r"(<[^>]+>)", markup)
     markup = "".join(
         part if part.startswith("<") else part.replace(" ", "\u00a0")
         for part in parts
     )
     return "\n".join(line for line in markup.split("\n") if line.strip())
 
-
-def _patched_dumps(obj, *args, **kwargs):
-    if isinstance(obj, dict) and "tooltip" in obj and "WORLD CLOCK" not in obj["tooltip"]:
-        _cache_file = "/dev/shm/waybar_cal_tooltip_cache"
-        _min_key = _dt_cls.now().strftime("%Y-%m-%d %H:%M")
-        try:
-            with open(_cache_file, "r") as _cf:
-                _cached_key, _cached_tip = _cf.read().split("\n", 1)
-                if _cached_key == _min_key:
-                    obj["tooltip"] = _compact_markup(_cached_tip)
-                    return _orig_dumps(obj, *args, **kwargs)
-        except Exception:
-            pass
-        _vis_len = lambda s: len(_re_mod.sub(r"<[^>]+>", "", s))
-        _t_lines = obj["tooltip"].split("\n")
-
-        _cal_w = max((_vis_len(l) for l in _t_lines if "Mo Tu We" in l or "January" in l), default=104)
-
-        for _i, _l in enumerate(_t_lines[:5]):
-            _plain = _re_mod.sub(r"<[^>]+>", "", _l).strip()
-            if "202" in _plain and len(_plain) <= 12:
-                _prefix = "<tt><small>" if _l.startswith("<tt><small>") else ""
-                _t_lines[_i] = f"{_prefix}<span color='#ffead3'><b>{_plain.center(_cal_w)}</b></span>"
-                break
-
-        _hol_idx = [i for i, l in enumerate(_t_lines) if "• " in l or "▶ " in l]
-        if len(_hol_idx) >= 2:
-            _h_items = [_t_lines[i] for i in _hol_idx]
-            _mid = (len(_h_items) + 1) // 2
-            _left, _right = _h_items[:_mid], _h_items[_mid:]
-            _col1_w = max(_vis_len(x) for x in _left) + 4
-            _paired = []
-            for _r in range(_mid):
-                _l_item = _left[_r]
-                _pad = " " * max(2, _col1_w - _vis_len(_l_item))
-                if _r < len(_right):
-                    _paired.append(f"{_l_item}{_pad}{_right[_r]}")
-                else:
-                    _paired.append(_l_item)
-            _t_lines[_hol_idx[0] : _hol_idx[-1] + 1] = _paired
-
-        obj["tooltip"] = "\n".join(_t_lines)
-
-        _utc = _dt_cls.now(_tz_cls.utc)
-        _hubs = [
-            ("Honolulu", "Pacific/Honolulu"), ("Los Angeles", "America/Los_Angeles"),
-            ("Chicago", "America/Chicago"), ("New York", "America/New_York"),
-            ("Buenos Aires", "America/Argentina/Buenos_Aires"), ("São Paulo", "America/Sao_Paulo"),
-            ("Lisbon", "Europe/Lisbon"), ("London", "Europe/London"),
-            ("Brussels", "Europe/Brussels"), ("Bucharest", "Europe/Bucharest"),
-            ("Cairo", "Africa/Cairo"), ("Istanbul", "Europe/Istanbul"),
-            ("Dubai", "Asia/Dubai"), ("Karachi", "Asia/Karachi"),
-            ("Bangkok", "Asia/Bangkok"), ("Jakarta", "Asia/Jakarta"),
-            ("Beijing", "Asia/Shanghai"), ("Hong Kong", "Asia/Hong_Kong"),
-            ("Perth", "Australia/Perth"), ("Singapore", "Asia/Singapore"),
-            ("Taipei", "Asia/Taipei"), ("Seoul", "Asia/Seoul"),
-            ("Tokyo", "Asia/Tokyo"), ("Sydney", "Australia/Sydney"),
-        ]
-        _resolved = []
-        for _city, _tz in _hubs:
-            _d = _utc.astimezone(_ZoneInfo(_tz))
-            _off = int(_d.utcoffset().total_seconds())
-            _sgn = "+" if _off >= 0 else "-"
-            _h, _rem = divmod(abs(_off), 3600)
-            _m = _rem // 60
-            _ustr = f"UTC{_sgn}{_h}" + (f":{_m:02d}" if _m else "")
-            _resolved.append((_off, _city, f"{_d:%H:%M}", _ustr))
-
-        _resolved.sort(key=lambda x: (x[0], x[1]))
-        _n_rows = 6
-        _cols_data = [_resolved[i * _n_rows : (i + 1) * _n_rows] for i in range(4)]
-        _col_specs = [
-            (max(len(x[1]) for x in col), max(len(x[3]) for x in col))
-            for col in _cols_data
-        ]
-
-        _wc = ["\n\n<span color='#ffead3'><b>WORLD CLOCK</b></span>"]
-        for _r in range(_n_rows):
-            _row_cells = []
-            for _c in range(4):
-                _off, _city, _tstr, _ustr = _cols_data[_c][_r]
-                _cw, _uw = _col_specs[_c]
-                _c_pad = _city.ljust(_cw).replace(" ", "\u00a0")
-                _u_pad = _ustr.ljust(_uw).replace(" ", "\u00a0")
-                _row_cells.append(
-                    f"<span color='#ecc6d9'>{_c_pad}</span>\u00a0"
-                    f"<span color='#99ffdd'><b>{_tstr}</b></span>\u00a0"
-                    f"<span color='#ffcc66'>{_u_pad}</span>"
-                )
-            _wc.append("   ".join(_row_cells))
-        _block = "\n".join(_wc)
-        if obj["tooltip"].endswith("</small></tt>"):
-            obj["tooltip"] = obj["tooltip"][:-13] + _block + "</small></tt>"
-        else:
-            obj["tooltip"] += _block
-        obj["tooltip"] = _compact_markup(obj["tooltip"])
-        try:
-            with open(_cache_file, "w") as _cf:
-                _cf.write(_min_key + "\n" + obj["tooltip"])
-        except Exception:
-            pass
-    return _orig_dumps(obj, *args, **kwargs)
-_json_mod.dumps = _patched_dumps
-import calendar
-import datetime
-import json
 
 def get_easter(year):
     a = year % 19
@@ -143,6 +66,7 @@ def get_easter(year):
     day = ((h + l - 7 * m + 114) % 31) + 1
     return datetime.date(year, month, day)
 
+
 def get_belgian_holidays(year):
     easter = get_easter(year)
     return {
@@ -158,119 +82,228 @@ def get_belgian_holidays(year):
         datetime.date(year, 12, 25): "Christmas Day (Kerstmis)",
     }
 
-now = datetime.datetime.now()
-today = now.date()
-year = now.year
-current_iso_week = today.isocalendar()[1]
-holidays = get_belgian_holidays(year)
-
-month_names = [
-    "", "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-]
-
-lines = []
-# Total line width is 78 characters (3 columns of 26: 24-char grid plus a 1-char edge each side)
-lines.append(f"<span color='#ffead3'><b>{'Year ' + str(year):^78}</b></span>")
-lines.append("")
-
-BOX_COLOR = "#00e5ff"
-weekday_header = "<span color='#99ffdd'>Wk</span>  <span color='#ffcc66'>Mo Tu We Th Fr Sa Su</span>"
-
 
 def frame(content, is_current):
-    edge = f"<span color='{BOX_COLOR}'>│</span>" if is_current else " "
+    edge = "<span color='#00e5ff'>│</span>" if is_current else " "
     return edge + content + edge
 
 
 def rule(left, right, is_current):
     if not is_current:
         return " " * 26
-    return f"<span color='{BOX_COLOR}'>{left}{'─' * 24}{right}</span>"
+    return f"<span color='#00e5ff'>{left}{'─' * 24}{right}</span>"
 
 
-for row in range(3):
-    m_start = row * 4 + 1
-    months = [m_start, m_start + 1, m_start + 2, m_start + 3]
-    month_weeks = [calendar.monthcalendar(year, m) for m in months]
-    max_weeks = max(len(w) for w in month_weeks)
+def build_tooltip(now):
+    today = now.date()
+    year = now.year
+    current_iso_week = today.isocalendar()[1]
+    holidays = get_belgian_holidays(year)
 
-    # Each month is a column; the current month is boxed
-    columns = []
-    for m_idx, m in enumerate(months):
-        is_current = year == today.year and m == today.month
-        column = [
-            rule("┌", "┐", is_current),
-            frame(f"<span color='#ffead3'><b>{month_names[m]:^24}</b></span>", is_current),
-            frame(weekday_header, is_current),
-        ]
-
-        weeks = month_weeks[m_idx]
-        for w_idx in range(max_weeks):
-            if w_idx >= len(weeks):
-                column.append(frame(" " * 24, is_current))
-                continue
-
-            days = weeks[w_idx]
-            first_day = next(d for d in days if d != 0)
-            w_num = datetime.date(year, m, first_day).isocalendar()[1]
-
-            # Highlight the current active week
-            if is_current and w_num == current_iso_week:
-                w_tag = f"<span color='#ff6699'><b>W{w_num:02d}</b></span> "
-            else:
-                w_tag = f"<span color='#99ffdd'>W{w_num:02d}</span> "
-
-            formatted_days = []
-            for d in days:
-                if d == 0:
-                    formatted_days.append("  ")
-                else:
-                    d_date = datetime.date(year, m, d)
-                    if d_date == today:
-                        formatted_days.append(f"<span color='#ff6699'><b><u>{d:02d}</u></b></span>")
-                    elif d_date in holidays:
-                        formatted_days.append(f"<span color='#99ffdd'><b>{d:02d}</b></span>")
-                    else:
-                        formatted_days.append(f"<span color='#ecc6d9'>{d:02d}</span>")
-            column.append(frame(w_tag + " ".join(formatted_days), is_current))
-
-        column.append(rule("└", "┘", is_current))
-        columns.append(column)
-
-    for line_idx in range(len(columns[0])):
-        lines.append("".join(column[line_idx] for column in columns))
+    lines = []
+    # Total line width is 78 characters (3 columns of 26: 24-char grid plus a 1-char edge each side)
+    lines.append(f"<span color='#ffead3'><b>{'Year ' + str(year):^78}</b></span>")
     lines.append("")
 
-# Belgian public holidays list
-lines.append("<span color='#99ffdd'><b>Belgian Public Holidays:</b></span>")
-next_holiday_marked = False
-for h_date in sorted(holidays.keys()):
-    h_title = holidays[h_date]
-    d_str = h_date.strftime("%d %b")
-    if h_date < today:
-        lines.append(f"<span color='#6c7086'>• {d_str}: {h_title}</span>")
-    elif not next_holiday_marked and h_date >= today:
-        diff = (h_date - today).days
-        lines.append(f"<span color='#fab387'><b>▶ {d_str}: {h_title} (in {diff}d)</b></span>")
-        next_holiday_marked = True
+    weekday_header = "<span color='#99ffdd'>Wk</span>  <span color='#ffcc66'>Mo Tu We Th Fr Sa Su</span>"
+
+    for row in range(3):
+        m_start = row * 4 + 1
+        months = [m_start, m_start + 1, m_start + 2, m_start + 3]
+        month_weeks = [calendar.monthcalendar(year, m) for m in months]
+        max_weeks = max(len(w) for w in month_weeks)
+
+        # Each month is a column; the current month is boxed
+        columns = []
+        for m_idx, m in enumerate(months):
+            is_current = year == today.year and m == today.month
+            column = [
+                rule("┌", "┐", is_current),
+                frame(f"<span color='#ffead3'><b>{MONTH_NAMES[m]:^24}</b></span>", is_current),
+                frame(weekday_header, is_current),
+            ]
+
+            weeks = month_weeks[m_idx]
+            for w_idx in range(max_weeks):
+                if w_idx >= len(weeks):
+                    column.append(frame(" " * 24, is_current))
+                    continue
+
+                days = weeks[w_idx]
+                first_day = next(d for d in days if d != 0)
+                w_num = datetime.date(year, m, first_day).isocalendar()[1]
+
+                # Highlight the current active week
+                if is_current and w_num == current_iso_week:
+                    w_tag = f"<span color='#ff6699'><b>W{w_num:02d}</b></span> "
+                else:
+                    w_tag = f"<span color='#99ffdd'>W{w_num:02d}</span> "
+
+                formatted_days = []
+                for d in days:
+                    if d == 0:
+                        formatted_days.append("  ")
+                    else:
+                        d_date = datetime.date(year, m, d)
+                        if d_date == today:
+                            formatted_days.append(f"<span color='#ff6699'><b><u>{d:02d}</u></b></span>")
+                        elif d_date in holidays:
+                            formatted_days.append(f"<span color='#99ffdd'><b>{d:02d}</b></span>")
+                        else:
+                            formatted_days.append(f"<span color='#ecc6d9'>{d:02d}</span>")
+                column.append(frame(w_tag + " ".join(formatted_days), is_current))
+
+            column.append(rule("└", "┘", is_current))
+            columns.append(column)
+
+        for line_idx in range(len(columns[0])):
+            lines.append("".join(column[line_idx] for column in columns))
+        lines.append("")
+
+    # Belgian public holidays list
+    lines.append("<span color='#99ffdd'><b>Belgian Public Holidays:</b></span>")
+    next_holiday_marked = False
+    for h_date in sorted(holidays.keys()):
+        h_title = holidays[h_date]
+        d_str = h_date.strftime("%d %b")
+        if h_date < today:
+            lines.append(f"<span color='#6c7086'>• {d_str}: {h_title}</span>")
+        elif not next_holiday_marked and h_date >= today:
+            diff = (h_date - today).days
+            lines.append(f"<span color='#fab387'><b>▶ {d_str}: {h_title} (in {diff}d)</b></span>")
+            next_holiday_marked = True
+        else:
+            lines.append(f"<span color='#cdd6f4'>• {d_str}: {h_title}</span>")
+
+    lines.append("")
+    lines.append("<span color='#99ffdd'>■</span> Holiday   <span color='#ff6699'>■</span> Today")
+
+    tooltip_title = f"🕒 {now.strftime('%A %d %B %Y, %H:%M')}"
+    tooltip = (
+        "<tt><small>"
+        + f"<span color='#ffead3'><b>{tooltip_title}</b></span>\n"
+        + "\n".join(lines)
+        + "</small></tt>"
+    )
+
+    # Centre the year heading and put the holiday list into two columns.
+    vis_len = lambda s: len(re.sub(r"<[^>]+>", "", s))
+    t_lines = tooltip.split("\n")
+    cal_w = max((vis_len(l) for l in t_lines if "Mo Tu We" in l or "January" in l), default=104)
+
+    for i, line in enumerate(t_lines[:5]):
+        plain = re.sub(r"<[^>]+>", "", line).strip()
+        if "202" in plain and len(plain) <= 12:
+            prefix = "<tt><small>" if line.startswith("<tt><small>") else ""
+            t_lines[i] = f"{prefix}<span color='#ffead3'><b>{plain.center(cal_w)}</b></span>"
+            break
+
+    hol_idx = [i for i, line in enumerate(t_lines) if "• " in line or "▶ " in line]
+    if len(hol_idx) >= 2:
+        h_items = [t_lines[i] for i in hol_idx]
+        mid = (len(h_items) + 1) // 2
+        left, right = h_items[:mid], h_items[mid:]
+        col1_w = max(vis_len(x) for x in left) + 4
+        paired = []
+        for r in range(mid):
+            l_item = left[r]
+            pad = " " * max(2, col1_w - vis_len(l_item))
+            if r < len(right):
+                paired.append(f"{l_item}{pad}{right[r]}")
+            else:
+                paired.append(l_item)
+        t_lines[hol_idx[0]:hol_idx[-1] + 1] = paired
+
+    tooltip = "\n".join(t_lines)
+
+    # World clock, appended inside the <tt><small> block.
+    utc = datetime.datetime.now(datetime.timezone.utc)
+    resolved = []
+    for city, tz in WORLD_CLOCK_HUBS:
+        d = utc.astimezone(ZoneInfo(tz))
+        off = int(d.utcoffset().total_seconds())
+        sgn = "+" if off >= 0 else "-"
+        h, rem = divmod(abs(off), 3600)
+        m = rem // 60
+        ustr = f"UTC{sgn}{h}" + (f":{m:02d}" if m else "")
+        resolved.append((off, city, f"{d:%H:%M}", ustr))
+
+    resolved.sort(key=lambda x: (x[0], x[1]))
+    n_rows = 6
+    cols_data = [resolved[i * n_rows:(i + 1) * n_rows] for i in range(4)]
+    col_specs = [
+        (max(len(x[1]) for x in col), max(len(x[3]) for x in col))
+        for col in cols_data
+    ]
+
+    wc = ["\n\n<span color='#ffead3'><b>WORLD CLOCK</b></span>"]
+    for r in range(n_rows):
+        row_cells = []
+        for c in range(4):
+            off, city, tstr, ustr = cols_data[c][r]
+            cw, uw = col_specs[c]
+            c_pad = city.ljust(cw).replace(" ", "\u00a0")
+            u_pad = ustr.ljust(uw).replace(" ", "\u00a0")
+            row_cells.append(
+                f"<span color='#ecc6d9'>{c_pad}</span>\u00a0"
+                f"<span color='#99ffdd'><b>{tstr}</b></span>\u00a0"
+                f"<span color='#ffcc66'>{u_pad}</span>"
+            )
+        wc.append("   ".join(row_cells))
+    block = "\n".join(wc)
+    if tooltip.endswith("</small></tt>"):
+        tooltip = tooltip[:-13] + block + "</small></tt>"
     else:
-        lines.append(f"<span color='#cdd6f4'>• {d_str}: {h_title}</span>")
+        tooltip += block
+    return compact_markup(tooltip)
 
-lines.append("")
-lines.append("<span color='#99ffdd'>■</span> Holiday   <span color='#ff6699'>■</span> Today")
 
-tooltip_title = f"🕒 {now.strftime('%A %d %B %Y, %H:%M')}"
-tooltip_markup = (
-    "<tt><small>"
-    + f"<span color='#ffead3'><b>{tooltip_title}</b></span>\n"
-    + "\n".join(lines)
-    + "</small></tt>"
-)
-display_text = f"<span font_features='tnum'>🕒{now.strftime('%H:%M:%S')} {now.strftime('%a%d%b')}W{now.isocalendar()[1]}</span>"
+def display_text(now):
+    return (
+        f"<span font_features='tnum'>🕒{now.strftime('%H:%M:%S')} "
+        f"{now.strftime('%a%d%b')}W{now.isocalendar()[1]}</span>"
+    )
 
-print(json.dumps({
-    "text": display_text,
-    "tooltip": tooltip_markup,
-    "class": "custom-calendar"
-}))
+
+def main():
+    parent = os.getppid()
+    current_minute = None
+    tooltip = ""
+
+    while True:
+        now = datetime.datetime.now()
+        if os.getppid() != parent:
+            return
+
+        minute = now.strftime("%Y-%m-%d %H:%M")
+        if minute != current_minute:
+            current_minute = minute
+            try:
+                tooltip = build_tooltip(now)
+            except Exception as exc:  # keep the clock alive if one build fails
+                print(f"calendar-belgium: {exc}", file=sys.stderr, flush=True)
+
+        payload = {
+            "text": display_text(now),
+            "tooltip": tooltip,
+            "class": "custom-calendar",
+        }
+        try:
+            sys.stdout.write(json.dumps(payload) + "\n")
+            sys.stdout.flush()
+        except (BrokenPipeError, OSError):
+            # Waybar closed the pipe (reload or shutdown); skip the interpreter's
+            # final flush so it cannot raise a second BrokenPipeError.
+            try:
+                sys.stdout.close()
+            except OSError:
+                pass
+            os._exit(0)
+
+        # Wake on the next wall-clock second so the seconds label stays in step.
+        delay = 1.0 - (time.time() % 1.0)
+        time.sleep(delay if delay > 0.05 else 0.05)
+
+
+if __name__ == "__main__":
+    main()

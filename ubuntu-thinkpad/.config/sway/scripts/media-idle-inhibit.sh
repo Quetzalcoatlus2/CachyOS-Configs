@@ -56,29 +56,31 @@ trap 'exit 0' INT TERM
 
 playing() {
     mpris_names=
-    sink_running=1
 
     # A browser can keep its sink RUNNING while a video is paused, so sink
     # state alone is not enough. MPRIS status is authoritative for players
     # that expose it; uncorked streams owned by those players are ignored.
-    # Query MPRIS even when no sink is RUNNING: muted or silent playback still
-    # counts, and only the sink-input scan is skipped in that case.
-    if [ "$have_pactl" -eq 1 ]; then
-        if sinks=$(LC_ALL=C pactl list sinks 2>/dev/null); then
-            printf '%s\n' "$sinks" | grep -q '^[[:space:]]*State: RUNNING$' || sink_running=0
-        fi
-    fi
-
+    # Query MPRIS first and in one call: a Playing player is enough to inhibit,
+    # even when no sink is RUNNING (muted or silent playback still counts).
     if [ "$have_playerctl" -eq 1 ]; then
-        for player in $(playerctl -l 2>/dev/null); do
-            player_status=$(playerctl -p "$player" status 2>/dev/null)
+        players=$(playerctl -a status --format '{{playerName}} {{status}}' 2>/dev/null) || players=
+        while IFS=' ' read -r player player_status; do
+            [ -n "$player" ] || continue
             [ "$player_status" = "Playing" ] && return 0
-            [ -z "$player_status" ] && continue
             case "$player" in
                 *.instance*) mpris_names="$mpris_names $(printf '%s' "${player%%.instance*}" | tr '[:upper:]' '[:lower:]')" ;;
                 *) mpris_names="$mpris_names $(printf '%s' "$player" | tr '[:upper:]' '[:lower:]')" ;;
             esac
-        done
+        done <<EOF
+$players
+EOF
+    fi
+
+    sink_running=1
+    if [ "$have_pactl" -eq 1 ]; then
+        if sinks=$(LC_ALL=C pactl list sinks 2>/dev/null); then
+            printf '%s\n' "$sinks" | grep -q '^[[:space:]]*State: RUNNING$' || sink_running=0
+        fi
     fi
 
     [ "$sink_running" -eq 1 ] || return 1
