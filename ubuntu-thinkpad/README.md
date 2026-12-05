@@ -35,7 +35,7 @@ change that was deployed, deferred, or intentionally skipped.
   `custom/calendar` → `custom/clock`, and custom memory/disk widgets). The only
   differently named Waybar helper scripts are intentional replacements for the
   CachyOS AUR/package/network implementations.
-- Pending Ubuntu deploy: pull `7a88b11` or later and deploy the new
+- Pending Ubuntu deploy: pull `e60efd4` or later and deploy the new
   `scripts/media-idle-inhibit.sh` and its Sway `exec` line. Restart
   `swayidle`, start the media daemon, and confirm `systemd-inhibit --list`
   shows `sway-media-idle` during playback and releases it on pause/stop. The
@@ -47,8 +47,12 @@ change that was deployed, deferred, or intentionally skipped.
   held it again; a non-MPRIS audio test also held and then released the
   inhibitor. The paused-browser sink staying RUNNING is why MPRIS status takes
   precedence over sink state.
-- User config on disk: all 59 tracked files under `ubuntu-thinkpad/.config` and
-  `ubuntu-thinkpad/.local` match their live `$HOME` counterparts.
+- CachyOS re-verification after the silent-playback fix: playback held the
+  inhibitor, pausing released it, and resuming held it again; the live script
+  matches the repository.
+- User config on disk: every tracked file under `ubuntu-thinkpad/.config` and
+  `ubuntu-thinkpad/.local` matches its live `$HOME` counterpart, except the
+  pending `scripts/media-idle-inhibit.sh`.
 - Live Waybar: the click-dismiss patched 0.16.0 binary is running with SHA-256
   `8bc8fe9bad9ea9be7215d22be1046da6d750d3a2f55c22fe7b49948eee3fbcf8`;
   config, style and scripts match the repository.
