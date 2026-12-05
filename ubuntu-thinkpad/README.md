@@ -115,6 +115,8 @@ This session also requires swaylock 1.8.6 (commit
 `a959e59c64b55dd17a974dda4c4b71dff520af3a`) installed under the same
 `$HOME/.local/opt/sway-1.12` prefix. Build them against that prefix's Wayland
 libraries and protocols using `PATH`, `PKG_CONFIG_PATH`, and `LD_LIBRARY_PATH`.
+Configure swayidle with `-Dlogind=enabled -Dlogind-provider=systemd` so it can
+watch logind inhibitors.
 Ubuntu's swaylock 1.5 uses the obsolete input-inhibitor protocol, and its old
 swayidle uses an idle protocol no longer supported by this compositor. Changing
 lock command flags does not resolve that protocol mismatch.
@@ -133,7 +135,7 @@ keep the session awake. Swayidle watches logind's `BlockInhibited` property and
 disables its timeouts for the duration, so video and music playback never lock
 the screen or power off the display. The inhibitor covers idle only;
 `before-sleep` locking still applies. The private swayidle build must include
-systemd support (`ldd $HOME/.local/opt/sway-1.12/bin/swayidle | grep libsystemd`);
+logind support (`ldd $HOME/.local/opt/sway-1.12/bin/swayidle | grep libsystemd`);
 otherwise it cannot see logind inhibitors. Playback detection uses `playerctl`
 for MPRIS and `pactl` for other audio streams. Sway's `exec` startup commands do not
 restart on config reload: after changing the idle command or the media inhibitor,
