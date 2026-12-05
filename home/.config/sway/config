@@ -337,8 +337,11 @@ default_floating_border normal 2
 # These are two alternative matchers, not duplicates: "class" is populated
 # only for XWayland clients, "app_id" only for native Wayland ones. Brave is
 # launched with --ozone-platform=wayland, so app_id is what actually matches.
-for_window [class="^[bB]rave.*"] border pixel 0, inhibit_idle fullscreen
-for_window [app_id="^brave"]      border pixel 0, inhibit_idle fullscreen
+# Playback-aware idle inhibition lives in media-idle-inhibit.sh. Do not inhibit
+# idle just because a browser is fullscreen; a paused fullscreen video must
+# still lock after the idle timeout.
+for_window [class="^[bB]rave.*"] border pixel 0
+for_window [app_id="^brave"]      border pixel 0
 
 popup_during_fullscreen smart
 

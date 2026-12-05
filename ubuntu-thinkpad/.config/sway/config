@@ -245,8 +245,11 @@ smart_borders no
 
 popup_during_fullscreen smart
 # class matches XWayland browser windows; app_id matches native Wayland ones.
-for_window [app_id="(?i)^(brave|microsoft-edge|msedge)"] border pixel 0, inhibit_idle fullscreen
-for_window [class="(?i)^(brave|microsoft-edge|msedge)"] border pixel 0, inhibit_idle fullscreen
+# Playback-aware idle inhibition lives in media-idle-inhibit.sh. Do not inhibit
+# idle just because a browser is fullscreen; a paused fullscreen video must
+# still lock after the idle timeout.
+for_window [app_id="(?i)^(brave|microsoft-edge|msedge)"] border pixel 0
+for_window [class="(?i)^(brave|microsoft-edge|msedge)"] border pixel 0
 for_window [title="(?i)picture[ -]in[ -]picture"] floating enable, sticky enable, border none, resize set 480 270, move position 1440 465
 # Center the quick terminal so it never joins the tiling layout.
 for_window [app_id="floating-term"] floating enable, resize set 1000 650, move position center

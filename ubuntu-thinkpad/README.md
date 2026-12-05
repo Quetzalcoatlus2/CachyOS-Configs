@@ -131,7 +131,8 @@ powers displays off after 3900 seconds, restores power on activity, and locks be
 sleep. `media-idle-inhibit.sh` starts with Sway and holds a logind idle inhibitor
 while an MPRIS player is playing or another uncorked audio stream is active.
 Streams owned by paused MPRIS players are ignored, so a paused video does not
-keep the session awake. Swayidle watches logind's `BlockInhibited` property and
+keep the session awake. Browser fullscreen alone does not inhibit idle; a paused
+fullscreen video still locks after the timeout. Swayidle watches logind's `BlockInhibited` property and
 disables its timeouts for the duration, so video and music playback never lock
 the screen or power off the display. The inhibitor covers idle only;
 `before-sleep` locking still applies. The private swayidle build must include
