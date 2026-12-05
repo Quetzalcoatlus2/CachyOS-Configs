@@ -130,7 +130,8 @@ disables its timeouts for the duration, so video and music playback never lock
 the screen or power off the display. The inhibitor covers idle only;
 `before-sleep` locking still applies. The private swayidle build must include
 systemd support (`ldd $HOME/.local/opt/sway-1.12/bin/swayidle | grep libsystemd`);
-otherwise it cannot see logind inhibitors. Sway's `exec` startup commands do not
+otherwise it cannot see logind inhibitors. Playback detection uses `playerctl`
+for MPRIS and `pactl` for other audio streams. Sway's `exec` startup commands do not
 restart on config reload: after changing the idle command or the media inhibitor,
 restart those daemons once or start a new session, avoiding duplicate instances.
 

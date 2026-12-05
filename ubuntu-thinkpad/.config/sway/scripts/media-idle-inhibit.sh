@@ -16,6 +16,11 @@ if ! command -v systemd-inhibit >/dev/null 2>&1; then
     exit 1
 fi
 
+if ! command -v pactl >/dev/null 2>&1 && ! command -v playerctl >/dev/null 2>&1; then
+    echo "media-idle-inhibit: neither pactl nor playerctl found" >&2
+    exit 1
+fi
+
 if command -v flock >/dev/null 2>&1; then
     lock="${XDG_RUNTIME_DIR:-/tmp}/sway-media-idle.lock"
     exec 9>"$lock"
@@ -44,20 +49,26 @@ playing() {
     # A browser can keep its sink RUNNING while a video is paused, so sink
     # state alone is not enough. MPRIS status is authoritative for players
     # that expose it; uncorked streams owned by those players are ignored.
+    if command -v pactl >/dev/null 2>&1; then
+        if sinks=$(LC_ALL=C pactl list sinks 2>/dev/null); then
+            printf '%s\n' "$sinks" | grep -q '^[[:space:]]*State: RUNNING$' || return 1
+        fi
+    fi
+
     if command -v playerctl >/dev/null 2>&1; then
         for player in $(playerctl -l 2>/dev/null); do
+            status=$(playerctl -p "$player" status 2>/dev/null)
+            [ "$status" = "Playing" ] && return 0
+            [ -z "$status" ] && continue
             case "$player" in
                 *.*) mpris_names="$mpris_names $(printf '%s' "${player%%.*}" | tr '[:upper:]' '[:lower:]')" ;;
                 *) mpris_names="$mpris_names $(printf '%s' "$player" | tr '[:upper:]' '[:lower:]')" ;;
             esac
-            if [ "$(playerctl -p "$player" status 2>/dev/null)" = "Playing" ]; then
-                return 0
-            fi
         done
     fi
 
     if command -v pactl >/dev/null 2>&1; then
-        pactl list sink-inputs 2>/dev/null | awk -v names="$mpris_names" '
+        LC_ALL=C pactl list sink-inputs 2>/dev/null | awk -v names="$mpris_names" '
             function is_mpris(app,   i, n, parts) {
                 n = split(names, parts, " ")
                 for (i = 1; i <= n; i++)
@@ -66,13 +77,17 @@ playing() {
                 return 0
             }
             function flush() {
-                if (started && corked == "no" && app != "" && !is_mpris(app))
+                if (!started || corked != "no")
+                    return
+                name = app != "" ? app : binary
+                if (name == "" || !is_mpris(name))
                     active = 1
             }
             /^Sink Input #/ {
                 flush()
                 started = 1
                 app = ""
+                binary = ""
                 corked = ""
                 next
             }
@@ -84,6 +99,12 @@ playing() {
                 app = tolower($0)
                 sub(/^.*application\.name = "/, "", app)
                 sub(/".*$/, "", app)
+                next
+            }
+            /application\.process\.binary = / {
+                binary = tolower($0)
+                sub(/^.*application\.process\.binary = "/, "", binary)
+                sub(/".*$/, "", binary)
                 next
             }
             END {

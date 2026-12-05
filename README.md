@@ -47,7 +47,8 @@ holds a logind idle inhibitor while MPRIS media is playing or another uncorked
 audio stream is active, so YouTube and music playback never trigger the lock or
 display timeout. Streams owned by paused MPRIS players are ignored, so a paused
 video does not keep the session awake. Install `swayidle` if it is missing; the
-inhibitor relies on its systemd support.
+inhibitor relies on its systemd support. Playback detection uses `playerctl`
+for MPRIS and `pactl` for other audio streams.
 
 ## Waybar tooltips
 
