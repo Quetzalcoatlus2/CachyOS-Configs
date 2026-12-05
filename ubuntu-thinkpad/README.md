@@ -35,8 +35,8 @@ change that was deployed, deferred, or intentionally skipped.
   `custom/calendar` → `custom/clock`, and custom memory/disk widgets). The only
   differently named Waybar helper scripts are intentional replacements for the
   CachyOS AUR/package/network implementations.
-- Pending Ubuntu deploy: pull `e60efd4` or later and deploy the new
-  `scripts/media-idle-inhibit.sh` and its Sway `exec` line. Restart
+- Pending Ubuntu deploy: pull `690cbd7` or later and deploy the updated Sway
+  config and `scripts/media-idle-inhibit.sh`. Restart
   `swayidle`, start the media daemon, and confirm `systemd-inhibit --list`
   shows `sway-media-idle` during playback and releases it on pause/stop. The
   3600/3900 timeouts are already live; the inhibitor keeps active playback from
