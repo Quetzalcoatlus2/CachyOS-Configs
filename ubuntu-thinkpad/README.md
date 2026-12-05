@@ -11,7 +11,8 @@ change that was deployed, deferred, or intentionally skipped.
 
 - Last full sync: `2026-12-04`; Ubuntu side integrated through `c951dcd`
   (Waybar click dismissal and tooltip parity) on top of `9c96259`. CachyOS
-  then added the media idle inhibitor; Ubuntu deploy is pending.
+  then added the media idle inhibitor and the background polling optimization;
+  Ubuntu deploy is pending.
 - CachyOS pull: fetched `3c64508` and `d950c3a` (stock Sway 1.12 plus this
   ledger), then rebased the local Waybar click-dismiss commit as `5f5cbc3`.
 - Applied to Ubuntu: rebuilt Waybar 0.16.0 from the updated
@@ -35,12 +36,21 @@ change that was deployed, deferred, or intentionally skipped.
   `custom/calendar` → `custom/clock`, and custom memory/disk widgets). The only
   differently named Waybar helper scripts are intentional replacements for the
   CachyOS AUR/package/network implementations.
-- Pending Ubuntu deploy: pull `690cbd7` or later and deploy the updated Sway
-  config and `scripts/media-idle-inhibit.sh`. Restart
-  `swayidle`, start the media daemon, and confirm `systemd-inhibit --list`
-  shows `sway-media-idle` during playback and releases it on pause/stop. The
-  3600/3900 timeouts are already live; the inhibitor keeps active playback from
-  triggering them.
+- Pending Ubuntu deploy: pull `d7da4af` or later and deploy the updated Sway
+  config, `scripts/media-idle-inhibit.sh`, the Waybar config and the
+  `calendar-belgium.py` / `audio-output.sh` scripts. Restart `swayidle`,
+  restart the media daemon, restart Waybar, and confirm `systemd-inhibit
+  --list` shows `sway-media-idle` during playback and releases it on
+  pause/stop. The 3600/3900 timeouts are already live; the inhibitor keeps
+  active playback from triggering them. The calendar is continuous (no
+  `interval`; `restart-interval` 2); the audio module polls every 5 seconds.
+- Background polling optimization: on CachyOS the calendar now runs as one
+  continuous process and rebuilds its tooltip once a minute, `custom/audio-output`
+  polls every 5 seconds using `pactl -f json`, and the media idle helper queries
+  all MPRIS players in one `playerctl` call before checking PipeWire. Measured
+  live: Waybar's process tree fell from about 20% to about 14% of one core and
+  the media daemon from about 3.2% to about 1.2%. The optimized media daemon
+  held and released the inhibitor for a non-MPRIS test stream.
 - CachyOS live verification: `swayidle` restarted with 3600/3900. The media
   daemon held the idle inhibitor during Brave playback and swayidle logged
   `Not enabling timeouts: idle inhibitor found`. Pausing released it, resuming
@@ -52,10 +62,12 @@ change that was deployed, deferred, or intentionally skipped.
   matches the repository.
 - User config on disk: every tracked file under `ubuntu-thinkpad/.config` and
   `ubuntu-thinkpad/.local` matches its live `$HOME` counterpart, except the
-  pending `scripts/media-idle-inhibit.sh`.
+  pending `scripts/media-idle-inhibit.sh` and the pending Waybar config,
+  `calendar-belgium.py` and `audio-output.sh` changes.
 - Live Waybar: the click-dismiss patched 0.16.0 binary is running with SHA-256
   `8bc8fe9bad9ea9be7215d22be1046da6d750d3a2f55c22fe7b49948eee3fbcf8`;
-  config, style and scripts match the repository.
+  config, style and scripts match the repository apart from the pending
+  background-polling update.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher, suspend-then-hibernate systemd
