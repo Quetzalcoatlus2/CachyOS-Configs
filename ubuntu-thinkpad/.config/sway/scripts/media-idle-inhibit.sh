@@ -75,7 +75,7 @@ playing() {
             [ "$player_status" = "Playing" ] && return 0
             [ -z "$player_status" ] && continue
             case "$player" in
-                *.*) mpris_names="$mpris_names $(printf '%s' "${player%%.*}" | tr '[:upper:]' '[:lower:]')" ;;
+                *.instance*) mpris_names="$mpris_names $(printf '%s' "${player%%.instance*}" | tr '[:upper:]' '[:lower:]')" ;;
                 *) mpris_names="$mpris_names $(printf '%s' "$player" | tr '[:upper:]' '[:lower:]')" ;;
             esac
         done
@@ -88,7 +88,7 @@ playing() {
             function is_mpris(app,   i, n, parts) {
                 n = split(names, parts, " ")
                 for (i = 1; i <= n; i++)
-                    if (parts[i] != "" && index(app, parts[i]) > 0)
+                    if (parts[i] != "" && (index(app, parts[i]) > 0 || index(parts[i], app) > 0))
                         return 1
                 return 0
             }
