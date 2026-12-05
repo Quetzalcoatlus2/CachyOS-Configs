@@ -179,7 +179,7 @@
   "custom/audio-output": {
     "exec": "bash $HOME/.config/waybar/scripts/audio-output.sh",
     "return-type": "json",
-    "interval": 2,
+    "interval": 5,
     "tooltip": true,
     "on-click": "GTK_THEME=Adwaita:dark pavucontrol"
   },
@@ -247,9 +247,9 @@
     "align": 1,
     "min-length": 22,
     "max-length": 22,
-    "interval": 1,
     "exec": "python3 $HOME/.config/waybar/scripts/calendar-belgium.py",
     "return-type": "json",
+    "restart-interval": 2,
     "tooltip": true
   },
   "idle_inhibitor": {
