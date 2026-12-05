@@ -16,9 +16,20 @@ if ! command -v systemd-inhibit >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! command -v pactl >/dev/null 2>&1 && ! command -v playerctl >/dev/null 2>&1; then
+have_pactl=0
+command -v pactl >/dev/null 2>&1 && have_pactl=1
+have_playerctl=0
+command -v playerctl >/dev/null 2>&1 && have_playerctl=1
+
+if [ "$have_pactl" -eq 0 ] && [ "$have_playerctl" -eq 0 ]; then
     echo "media-idle-inhibit: neither pactl nor playerctl found" >&2
     exit 1
+fi
+if [ "$have_playerctl" -eq 0 ]; then
+    echo "media-idle-inhibit: playerctl not found; paused media may block idle" >&2
+fi
+if [ "$have_pactl" -eq 0 ]; then
+    echo "media-idle-inhibit: pactl not found; non-MPRIS audio will not inhibit idle" >&2
 fi
 
 if command -v flock >/dev/null 2>&1; then
@@ -45,21 +56,24 @@ trap 'exit 0' INT TERM
 
 playing() {
     mpris_names=
+    sink_running=1
 
     # A browser can keep its sink RUNNING while a video is paused, so sink
     # state alone is not enough. MPRIS status is authoritative for players
     # that expose it; uncorked streams owned by those players are ignored.
-    if command -v pactl >/dev/null 2>&1; then
+    # Query MPRIS even when no sink is RUNNING: muted or silent playback still
+    # counts, and only the sink-input scan is skipped in that case.
+    if [ "$have_pactl" -eq 1 ]; then
         if sinks=$(LC_ALL=C pactl list sinks 2>/dev/null); then
-            printf '%s\n' "$sinks" | grep -q '^[[:space:]]*State: RUNNING$' || return 1
+            printf '%s\n' "$sinks" | grep -q '^[[:space:]]*State: RUNNING$' || sink_running=0
         fi
     fi
 
-    if command -v playerctl >/dev/null 2>&1; then
+    if [ "$have_playerctl" -eq 1 ]; then
         for player in $(playerctl -l 2>/dev/null); do
-            status=$(playerctl -p "$player" status 2>/dev/null)
-            [ "$status" = "Playing" ] && return 0
-            [ -z "$status" ] && continue
+            player_status=$(playerctl -p "$player" status 2>/dev/null)
+            [ "$player_status" = "Playing" ] && return 0
+            [ -z "$player_status" ] && continue
             case "$player" in
                 *.*) mpris_names="$mpris_names $(printf '%s' "${player%%.*}" | tr '[:upper:]' '[:lower:]')" ;;
                 *) mpris_names="$mpris_names $(printf '%s' "$player" | tr '[:upper:]' '[:lower:]')" ;;
@@ -67,7 +81,9 @@ playing() {
         done
     fi
 
-    if command -v pactl >/dev/null 2>&1; then
+    [ "$sink_running" -eq 1 ] || return 1
+
+    if [ "$have_pactl" -eq 1 ]; then
         LC_ALL=C pactl list sink-inputs 2>/dev/null | awk -v names="$mpris_names" '
             function is_mpris(app,   i, n, parts) {
                 n = split(names, parts, " ")
