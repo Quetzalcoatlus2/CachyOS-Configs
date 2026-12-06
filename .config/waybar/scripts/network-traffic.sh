@@ -30,14 +30,19 @@ while read -r r_iface r_dest r_gw r_flags _; do
 done < /proc/net/route
 
 if [[ -z "$iface" ]]; then
+    # No default route.  Pick a physical, carrier-up interface instead of the
+    # first "up" entry: docker0 and veth* stay up while the laptop is offline
+    # and would otherwise report a container address as the connection.
     for devpath in /sys/class/net/*; do
         dev="${devpath##*/}"
-        [[ "$dev" == "lo" ]] && continue
-        read -r state < "$devpath/operstate" 2>/dev/null
-        if [[ "$state" == "up" ]]; then
-            iface="$dev"
-            break
-        fi
+        case "$dev" in
+            lo|docker*|veth*|br-*|virbr*|tailscale*|zt*|wg*|tun*|tap*) continue ;;
+        esac
+        [ -d "$devpath/wireless" ] || [ -e "$devpath/device" ] || continue
+        read -r state < "$devpath/operstate" 2>/dev/null || continue
+        [[ "$state" == "up" ]] || continue
+        iface="$dev"
+        break
     done
 fi
 
