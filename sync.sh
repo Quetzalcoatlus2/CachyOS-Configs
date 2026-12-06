@@ -176,6 +176,15 @@ backup="$(mktemp -d "$state/$(date +%Y%m%d-%H%M%S)-XXXXXXXX")"
 chmod 700 "$backup"
 for i in "${!paths[@]}"; do
     rel="${paths[$i]}"; live="$(live_path "$rel")"
+    # The live OpenCode file holds the user's provider list; the tracked file is
+    # only a minimal stub.  Never collect the live file over the stub, and on
+    # deploy keep an existing live file instead of replacing it.
+    if [[ $rel == "home/.config/opencode/opencode.jsonc" ]]; then
+        if [[ $command == collect || ( $command == deploy && -e $live ) ]]; then
+            echo "Skipping live-specific file: $live" >&2
+            continue
+        fi
+    fi
     if [[ $command == deploy ]]; then src="$ROOT/$rel"; dst="$live"; else src="$live"; dst="$ROOT/$rel"; fi
     if [[ $command == collect && ! -f $src ]]; then echo "Skip missing live file: $src"; continue; fi
     saved="$backup/$rel"

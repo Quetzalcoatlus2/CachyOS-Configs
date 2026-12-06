@@ -1,7 +1,10 @@
 [Unit]
 Description=Apply IdeaPad AC/battery power profile
-After=power-profiles-daemon.service
-Wants=power-profiles-daemon.service
+# power-profiles-daemon is D-Bus activated.  Ordering this unit after it while
+# also installing into multi-user.target created an ordering cycle at boot and
+# made PPD's activation fail; the powerprofilesctl call below activates it on
+# demand instead.
+After=dbus.service
 
 [Service]
 Type=oneshot

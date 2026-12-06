@@ -10,24 +10,32 @@ case "$direction" in
     *) direction=next ;;
 esac
 
-# Include every window on a currently visible workspace, including tabs and
-# stacked windows that are not the active one.
+# Take one tree snapshot.  The window list, the focused window, and the target
+# centre must come from the same state; otherwise a window closing between
+# separate get_tree calls can leave the cycle at the wrong index.
+tree=$(swaymsg -t get_tree)
 visible=$(swaymsg -t get_workspaces | jq -c '[.[] | select(.visible) | .name]')
-mapfile -t windows < <(swaymsg -t get_tree | jq -r --argjson visible "$visible" '
-    .. | objects
-    | select(.type == "workspace" and (.name as $n | $visible | index($n)))
-    | .. | objects
-    | select(.type == "con" and .pid != null and .name != null)
-    | [(.id|tostring),
-       (.app_id // .window_properties.class // "Window"),
-       (.name | gsub("[\\t\\n]"; " "))]
-    | @tsv
-')
-[ "${#windows[@]}" -gt 0 ] || exit 0
 
-focused=$(swaymsg -t get_tree | jq -r '
-    first(.. | objects | select(.type == "con" and .focused == true and .pid != null) | .id)
+mapfile -t rows < <(printf '%s\n' "$tree" | jq -r --argjson visible "$visible" '
+    (first(.. | objects | select(.type == "con" and .focused == true and .pid != null) | .id) // "") as $focused
+    | "FOCUSED\t\($focused)",
+      (.. | objects
+       | select(.type == "workspace" and (.name as $n | $visible | index($n)))
+       | .. | objects
+       | select(.type == "con" and .pid != null and .name != null)
+       | [(.id | tostring),
+          ((.app_id // .window_properties.class // "Window") | gsub("[\\t\\n]"; " ")),
+          (.name | gsub("[\\t\\n]"; " ")),
+          ((.rect.x + (.rect.width / 2 | floor)) | tostring),
+          ((.rect.y + (.rect.height / 2 | floor)) | tostring)]
+       | @tsv)
 ')
+[ "${#rows[@]}" -gt 0 ] || exit 0
+
+IFS=$'\t' read -r marker focused <<< "${rows[0]}"
+[ "$marker" = FOCUSED ] || exit 0
+windows=("${rows[@]:1}")
+[ "${#windows[@]}" -gt 0 ] || exit 0
 
 index=-1
 for i in "${!windows[@]}"; do
@@ -48,20 +56,14 @@ else
 fi
 
 target=${windows[$index]%%$'\t'*}
-IFS=$'\t' read -r _ app title <<< "${windows[$index]}"
+IFS=$'\t' read -r _ app title x y <<< "${windows[$index]}"
 swaymsg "[con_id=$target] focus" >/dev/null 2>&1 || true
 
 # Put the pointer on the selected window so hover focus agrees with Alt+Tab
 # instead of immediately pulling focus back to the old pointer position.
 seat=$(swaymsg -t get_seats | jq -r '.[0].name // empty')
-if [ -n "$seat" ]; then
-    read -r x y < <(swaymsg -t get_tree | jq -r --arg id "$target" '
-        first(.. | objects | select((.id|tostring) == $id))
-        | .rect | "\(.x + (.width/2 | floor)) \(.y + (.height/2 | floor))"
-    ') || true
-    if [ -n "${x:-}" ] && [ -n "${y:-}" ]; then
-        swaymsg "seat $seat cursor set $x $y" >/dev/null 2>&1 || true
-    fi
+if [ -n "$seat" ] && [ -n "${x:-}" ] && [ -n "${y:-}" ]; then
+    swaymsg "seat $seat cursor set $x $y" >/dev/null 2>&1 || true
 fi
 
 # Replace the previous OSD instead of stacking one notification per keypress.

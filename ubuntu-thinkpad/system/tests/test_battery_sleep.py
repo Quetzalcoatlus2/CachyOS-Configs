@@ -55,6 +55,57 @@ class BatterySleepTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sleep.read_batteries(Path(temporary))
 
+    def test_peripheral_battery_is_ignored(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            supplies = {
+                "BAT0": {
+                    "type": "Battery", "scope": "System",
+                    "capacity": "62", "status": "Discharging",
+                },
+                "hidpp_battery_0": {
+                    "type": "Battery", "scope": "Device",
+                    "capacity": "not-a-number", "status": "Discharging",
+                },
+            }
+            for name, fields in supplies.items():
+                device = directory / name
+                device.mkdir()
+                for field, value in fields.items():
+                    (device / field).write_text(value)
+            self.assertEqual(sleep.read_batteries(directory), [(62, "Discharging")])
+
+    def test_scope_absent_uses_battery_name(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            supplies = {
+                "BAT0": {
+                    "type": "Battery", "capacity": "62", "status": "Discharging",
+                },
+                "hidpp_battery_0": {
+                    "type": "Battery", "capacity": "3", "status": "Discharging",
+                },
+            }
+            for name, fields in supplies.items():
+                device = directory / name
+                device.mkdir()
+                for field, value in fields.items():
+                    (device / field).write_text(value)
+            self.assertEqual(sleep.read_batteries(directory), [(62, "Discharging")])
+
+    def test_external_power_ignores_batteries(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            battery = directory / "BAT0"
+            battery.mkdir()
+            (battery / "type").write_text("Battery")
+            self.assertFalse(sleep._on_external_power(directory))
+            mains = directory / "AC"
+            mains.mkdir()
+            (mains / "type").write_text("Mains")
+            (mains / "online").write_text("1")
+            self.assertTrue(sleep._on_external_power(directory))
+
     def test_manual_wake_does_not_resuspend(self):
         alarm = MagicMock()
         alarm.expired.return_value = False

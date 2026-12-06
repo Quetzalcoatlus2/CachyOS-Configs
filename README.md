@@ -17,6 +17,8 @@ Only Git-tracked regular files under home/ and system/ are deployed. Untracked f
 
 Deploy backs up each overwritten file under the printed private state directory and records destination paths in manifest.tsv. originally-absent.txt records newly created destinations. Backups mirror the repository paths. Deployment is not transactional and does not perform automatic rollback; restore the affected backup files to their recorded destinations if necessary. System backups may require sudo to read or restore. collect also backs up repository files before replacing them.
 
+`home/.config/opencode/opencode.jsonc` is deliberately excluded from collect and deploy: the tracked file is a minimal stub, while the live file holds the user's provider list. A new machine gets the stub; an existing live file is left untouched.
+
 ## Snapshots and maintenance
 
 The existing /usr/local/bin/snapper-fifo.py implementation is preserved and required. The cleanup-service drop-in runs the FIFO cleanup as ExecStartPre with --limit 200, clears the vendor ExecStart so snapper's own number cleanup does not run, and keeps the vendor ExecStartPre/ExecStopPost hooks, including Limine's lock. The current implementation is tracked at system/usr/local/bin/snapper-fifo.py; review it before deploying to a fresh machine. No alternate deletion algorithm is introduced.
@@ -28,6 +30,8 @@ NUMBER_CLEANUP, TIMELINE_CREATE, TIMELINE_CLEANUP and EMPTY_PRE_POST_CLEANUP mus
 Deploy reloads systemd but does not explicitly start snapshot cleanup, restart zram, apply sysctls, restart applications or change the kernel. The next scheduled cleanup uses the new limit and may delete snapshots exceeding it. setup-timers separately records prior enablement states, disables the unused timeline timer and enables cleanup, paccache and root Btrfs scrub timers. Starting timers can trigger overdue maintenance jobs.
 
 Paccache keeps three versions per package while protecting files modified within 30 days. This is not a fixed disk-space cap or deletion of everything older than 30 days.
+
+The weekly snapshot service now fails when `snapper` cannot create the snapshot; previously the unit still reported success and an empty backup looked healthy. The NVMe scheduler rule writes only to whole block devices, so the controller and partitions no longer produce udev errors at boot. The IdeaPad power-profile service no longer orders itself after the D-Bus-activated `power-profiles-daemon.service`; that ordering formed a boot cycle and could leave PPD unactivated. The service activates PPD on demand through `powerprofilesctl`.
 
 ## Desktop activation
 
@@ -50,7 +54,13 @@ video does not keep the session awake. Browser fullscreen alone does not inhibit
 idle; actual playback is detected by the media daemon (and Chromium's own idle
 inhibitor while playing). Install `swayidle` if it is missing; the
 inhibitor relies on its systemd support. Playback detection uses `playerctl`
-for MPRIS and `pactl` for other audio streams.
+for MPRIS and `pactl` for other audio streams. The MPRIS parser reads the
+status from the right, so a player name containing spaces cannot be mistaken
+for the status.
+
+`focus-window.sh` (Alt+Tab) reads one Sway tree snapshot for the window list,
+the focused window and the pointer target, so a window closing mid-scan cannot
+leave the cycle at the wrong index.
 
 ## Waybar tooltips
 

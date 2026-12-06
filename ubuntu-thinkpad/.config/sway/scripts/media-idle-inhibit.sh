@@ -64,13 +64,25 @@ playing() {
     # even when no sink is RUNNING (muted or silent playback still counts).
     if [ "$have_playerctl" -eq 1 ]; then
         players=$(playerctl -a status --format '{{playerName}} {{status}}' 2>/dev/null) || players=
-        while IFS=' ' read -r player player_status; do
-            [ -n "$player" ] || continue
+        while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            # Read the status from the right: player names normally contain no
+            # spaces, but a vendor-prefixed name must not turn into a status.
+            player_status=${line##* }
+            player=${line% *}
             [ "$player_status" = "Playing" ] && return 0
+            [ -n "$player" ] || continue
+            player=$(printf '%s' "$player" | tr '[:upper:]' '[:lower:]')
             case "$player" in
-                *.instance*) mpris_names="$mpris_names $(printf '%s' "${player%%.instance*}" | tr '[:upper:]' '[:lower:]')" ;;
-                *) mpris_names="$mpris_names $(printf '%s' "$player" | tr '[:upper:]' '[:lower:]')" ;;
+                *.instance*) player=${player%%.instance*} ;;
             esac
+            mpris_names="$mpris_names $player"
+            # Keep the first and last words too, so a sink input named after
+            # the process still matches a vendor-prefixed MPRIS name.
+            first=${player%% *}
+            last=${player##* }
+            [ "$first" = "$player" ] || mpris_names="$mpris_names $first"
+            [ "$last" = "$player" ] || [ "$last" = "$first" ] || mpris_names="$mpris_names $last"
         done <<EOF
 $players
 EOF

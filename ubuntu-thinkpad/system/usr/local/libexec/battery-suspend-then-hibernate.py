@@ -7,6 +7,7 @@ import os
 from contextlib import closing
 from pathlib import Path
 import subprocess
+import time
 
 
 THRESHOLD = 10
@@ -52,15 +53,41 @@ class WakeAlarm:
         os.close(self.fd)
 
 
-def read_batteries(directory=POWER_SUPPLY):
+def read_text(path, attempts=3):
+    # A power supply can disappear while sysfs is being scanned (a wireless
+    # peripheral's battery, or a hot-removed USB-C supply).  Retry a transient
+    # read instead of letting the whole sleep operation abort.
+    for attempt in range(attempts):
+        try:
+            return path.read_text().strip()
+        except OSError:
+            if attempt + 1 == attempts:
+                raise
+            time.sleep(0.05)
+
+
+def is_system_battery(device):
+    if read_text(device / "type") != "Battery":
+        return False
+    scope = device / "scope"
+    if scope.exists():
+        # Peripheral batteries (for example hidpp_battery_0 from a wireless
+        # mouse) are scoped to their device and must not drive laptop sleep.
+        return read_text(scope) == "System"
+    # Some drivers do not expose scope; BAT*/CMB* are the system batteries.
+    return device.name.startswith(("BAT", "CMB"))
+
+
+def _read_batteries(directory):
     batteries = []
     for device in sorted(directory.iterdir()):
-        if (device / "type").read_text().strip() != "Battery":
+        if not is_system_battery(device):
             continue
-        if (device / "present").exists() and (device / "present").read_text().strip() == "0":
+        present = device / "present"
+        if present.exists() and read_text(present) == "0":
             continue
-        capacity = int((device / "capacity").read_text().strip())
-        status = (device / "status").read_text().strip()
+        capacity = int(read_text(device / "capacity"))
+        status = read_text(device / "status")
         if not 0 <= capacity <= 100:
             raise ValueError("Battery capacity is outside 0-100%")
         if status not in {"Charging", "Discharging", "Not charging", "Full"}:
@@ -71,14 +98,34 @@ def read_batteries(directory=POWER_SUPPLY):
     return batteries
 
 
-def on_external_power(directory=POWER_SUPPLY):
+def read_batteries(directory=POWER_SUPPLY):
+    for attempt in range(3):
+        try:
+            return _read_batteries(directory)
+        except OSError:
+            if attempt + 1 == 3:
+                raise
+            time.sleep(0.1)
+
+
+def _on_external_power(directory):
     for device in directory.iterdir():
-        if (device / "type").read_text().strip() == "Battery":
+        if read_text(device / "type") == "Battery":
             continue
         online = device / "online"
-        if online.exists() and online.read_text().strip() == "1":
+        if online.exists() and read_text(online) == "1":
             return True
     return False
+
+
+def on_external_power(directory=POWER_SUPPLY):
+    for attempt in range(3):
+        try:
+            return _on_external_power(directory)
+        except OSError:
+            if attempt + 1 == 3:
+                raise
+            time.sleep(0.1)
 
 
 def should_hibernate(batteries):

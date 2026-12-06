@@ -1,9 +1,11 @@
 #!/bin/sh
-# Notify once per charge cycle when the battery reaches 100%.
+# Notify once per charge cycle when every system battery reaches 100%.
+# Only BAT* supplies are considered; a wireless mouse/keyboard battery must not
+# suppress or trigger the laptop's notification.
 # Skipped while docked to the DisplayLink (evdi) monitor, which keeps the
 # laptop charging all the time and would otherwise nag all day.
 
-BAT=/sys/class/power_supply/BAT0
+POWER_SUPPLY_DIR=${POWER_SUPPLY_DIR:-/sys/class/power_supply}
 RUNDIR=${XDG_RUNTIME_DIR:-/tmp}
 STATE="$RUNDIR/battery-full-notified"
 
@@ -22,14 +24,45 @@ docked() {
     return 1
 }
 
+batteries_full() {
+    found=0
+    battery_count=0
+    full=1
+    for bat in "$POWER_SUPPLY_DIR"/BAT*; do
+        [ -r "$bat/status" ] || continue
+        [ -r "$bat/capacity" ] || continue
+        present=$(cat "$bat/present" 2>/dev/null || echo 1)
+        [ "$present" = 0 ] && continue
+        status=$(cat "$bat/status" 2>/dev/null) || return 1
+        capacity=$(cat "$bat/capacity" 2>/dev/null) || return 1
+        case "$capacity" in
+            ''|*[!0-9]*) return 1 ;;
+        esac
+        found=1
+        battery_count=$((battery_count + 1))
+        case "$status" in
+            Full) ;;
+            Charging) [ "$capacity" -ge 100 ] || full=0 ;;
+            "Not charging") [ "$capacity" -ge 100 ] || full=0 ;;
+            *) full=0 ;;
+        esac
+    done
+    [ "$found" -eq 1 ] && [ "$full" -eq 1 ]
+}
+
 while :; do
-    status=$(cat "$BAT/status" 2>/dev/null)
-    cap=$(cat "$BAT/capacity" 2>/dev/null)
-    if [ "$status" = Full ] || { [ "$status" = Charging ] && [ "${cap:-0}" -ge 100 ]; }; then
+    if batteries_full; then
         if [ ! -e "$STATE" ]; then
             : > "$STATE"
-            docked || notify-send -a batsignal -t 15000 -i battery-full-charged \
-                "Battery full" "Battery is fully charged"
+            if docked; then
+                :
+            elif [ "$battery_count" -gt 1 ]; then
+                notify-send -a batsignal -t 15000 -i battery-full-charged \
+                    "Batteries full" "All batteries are fully charged"
+            else
+                notify-send -a batsignal -t 15000 -i battery-full-charged \
+                    "Battery full" "Battery is fully charged"
+            fi
         fi
     else
         rm -f "$STATE"

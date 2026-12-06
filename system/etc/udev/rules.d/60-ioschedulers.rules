@@ -1,2 +1,5 @@
-ACTION=="add|change", KERNEL=="nvme[0-9]*", ATTR{queue/scheduler}="adios"
-ACTION=="add|change", KERNEL=="sd[a-z]|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="adios"
+# Only whole block devices have queue/scheduler.  The nvme controller and
+# partition devices do not, and writing the attribute there logs an error on
+# every boot; TEST makes the rule skip those devices silently.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="nvme[0-9]*", TEST=="queue/scheduler", ATTR{queue/scheduler}="adios"
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]|mmcblk[0-9]*", ATTR{queue/rotational}=="0", TEST=="queue/scheduler", ATTR{queue/scheduler}="adios"
