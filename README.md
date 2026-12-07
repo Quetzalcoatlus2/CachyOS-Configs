@@ -31,6 +31,8 @@ Deploy reloads systemd but does not explicitly start snapshot cleanup, restart z
 
 Paccache keeps three versions per package while protecting files modified within 30 days. This is not a fixed disk-space cap or deletion of everything older than 30 days.
 
+`cachyos-rate-mirrors.service` retries a failed run after 30 seconds, up to ten attempts in ten minutes. Its timer can fire immediately after resume, when NetworkManager reports the link online before DNS resolution is ready; previously that transient failure left the mirror lists unchanged until the next ten-day timer elapse.
+
 The weekly snapshot service now fails when `snapper` cannot create the snapshot; previously the unit still reported success and an empty backup looked healthy. The NVMe scheduler rule writes only to whole block devices, so the controller and partitions no longer produce udev errors at boot. The IdeaPad power-profile service no longer orders itself after the D-Bus-activated `power-profiles-daemon.service`; that ordering formed a boot cycle and could leave PPD unactivated. The service activates PPD on demand through `powerprofilesctl`.
 
 ## Desktop activation
