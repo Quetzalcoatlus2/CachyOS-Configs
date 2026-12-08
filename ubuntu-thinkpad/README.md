@@ -9,7 +9,23 @@ This section is the handoff record between the personal CachyOS agent and the
 Ubuntu agent. Update it on every remote pull, including a note for each relevant
 change that was deployed, deferred, or intentionally skipped.
 
-- Last full sync: `2026-12-07`; Ubuntu integrated `2f38bfd` from CachyOS.
+- Last full sync: `2026-12-08`; Ubuntu pulled `524fdb9` from CachyOS.
+  The incoming change only adds a retry for the CachyOS rate-mirrors service,
+  so it has no Ubuntu deployment impact.
+- Ubuntu clock check: the system clock was about 71 seconds slow and Chrony
+  was never synchronized. The five configured corporate/VPN NTP servers all
+  had zero reachability, while public NTP worked and confirmed the offset.
+  `systemd-timesyncd` is correctly masked because Chrony is the active NTP
+  client. The tracked fallback source
+  `system/etc/chrony/sources.d/ubuntu-public-fallback.sources` must be installed
+  before Chrony can step the clock using the public Ubuntu pool:
+  `sudo install -o root -g root -m 0644
+  ubuntu-thinkpad/system/etc/chrony/sources.d/ubuntu-public-fallback.sources
+  /etc/chrony/sources.d/ubuntu-public-fallback.sources`, then
+  `sudo chronyc reload sources && sudo chronyc makestep`. Verify with
+  `chronyc tracking` and `timedatectl`. The live install is pending because
+  this Sway session has no running Polkit agent and non-interactive sudo is
+  unavailable.
 - Applied from the pull: stock Sway now uses the playback-aware media idle
   inhibitor; browser fullscreen alone no longer inhibits idle. The continuous
   calendar, 5-second audio-output poll, one-pass `focus-window.sh`, expanded
