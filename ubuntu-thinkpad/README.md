@@ -12,6 +12,15 @@ change that was deployed, deferred, or intentionally skipped.
 - Last full sync: `2026-12-08`; Ubuntu pulled `524fdb9` from CachyOS.
   The incoming change only adds a retry for the CachyOS rate-mirrors service,
   so it has no Ubuntu deployment impact.
+- Tooltip hover delay: the shared Waybar patch now requires a minimum
+  continuous hover time before a tooltip may open, set by the top-level
+  `tooltip-delay` (800 ms) in the tracked bar config. CachyOS installed and
+  verified the rebuilt 0.16.0 binary on `2026-12-08`: no tooltip at 615 ms,
+  open at 1.1 s and still open after 2 s, a 250 ms pass-over leaves it closed,
+  moving into the tooltip keeps it open, and clicking the tooltip or its
+  module dismisses it. Ubuntu has not pulled this change yet; after the next
+  pull, rebuild Waybar from `patches/waybar-hover-tooltips.patch.gz` and
+  restart it to pick up the delay.
 - Ubuntu clock check: the system clock was about 71 seconds slow and Chrony
   was never synchronized. The five configured corporate/VPN NTP servers all
   had zero reachability, while public NTP worked and confirmed the offset.
@@ -148,6 +157,9 @@ leaving both the module and tooltip rectangles, or when either is clicked, and
 reuses the same window instead of stacking tooltips. A workspace or output
 focus change dismisses it even when the pointer stays over the old bar, and a
 periodic check handles an owner that moves or disappears without a leave event.
+The top-level `tooltip-delay` in milliseconds (`800` here) is the minimum
+continuous hover time before a tooltip may open, so crossing the bar towards a
+window below it does not flash one.
 Apply the patch from the Waybar
 0.16.0 source root before building:
 

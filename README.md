@@ -77,6 +77,11 @@ leaves and re-enters the module. A workspace or output focus change dismisses
 it even when the pointer stays over the old bar, and a periodic check catches
 an owner that moves or disappears without a pointer leave event.
 
+A tooltip opens only after the pointer has stayed over its module for the
+top-level `tooltip-delay` in milliseconds (`800` here). Passing over the bar on
+the way to a window below it therefore no longer flashes a tooltip; hovering
+longer than the delay still opens it normally.
+
 The build needs the Waybar headers, `meson`, `ninja` and `gdbus-codegen`
 (`glib2-devel`). From a Waybar 0.16.0 source tree:
 
