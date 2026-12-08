@@ -97,11 +97,17 @@ change that was deployed, deferred, or intentionally skipped.
 - Freeze investigation on `2026-12-08`: the prior graphical boot stopped
   recording at 11:06:34, Sway's debugger capture ended at 11:05:47 without a
   compositor signal or assertion backtrace, and the new kernel boot began at
-  11:11. This does not match the previous SwayFX/SceneFX teardown crashes, but
-  a hard kernel/Intel DRM hang remains possible. The decisive previous-boot
-  evidence is protected on this corporate image; inspect
-  `sudo journalctl -k -b -1 --no-pager` for `i915`, `GPU`, `hang`, `reset`,
-  `watchdog` and `lockup` before classifying the freeze.
+  11:11. The protected kernel log confirms this was an i915 hardware hang,
+  not a SwayFX/SceneFX teardown crash: forcewake and GuC failures began at
+  11:03:40, an i915 fence named `msedge[1398285]` at 11:04:00, and the driver
+  logged `GPU HANG`, a soft lockup and failed GuC reinitialization. Ubuntu is
+  already on its newest 6.8.0-149 HWE kernel, current firmware and current
+  BIOS, with `i915.enable_psr=0` active. As a workload-specific mitigation,
+  Edge launches through `.local/bin/microsoft-edge-stable` with
+  `--disable-gpu`; the Sway shortcut and the local `.desktop` override use it.
+  Other applications keep hardware acceleration. Set `EDGE_ENABLE_GPU=1` only
+  for a one-off diagnostic launch. Fully exit Edge and relaunch it after
+  deploying the wrapper.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate

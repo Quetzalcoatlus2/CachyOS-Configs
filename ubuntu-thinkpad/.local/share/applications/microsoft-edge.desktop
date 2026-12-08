@@ -1,0 +1,18 @@
+[Desktop Entry]
+Version=1.0
+Name=Microsoft Edge (software GPU)
+GenericName=Web Browser
+Comment=Access the Internet
+Exec=/home/ABO4198/.local/bin/microsoft-edge-stable %U
+Terminal=false
+Icon=microsoft-edge
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;application/xml;application/pdf;application/rss+xml;application/atom+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/ftp;x-scheme-handler/chrome;video/webm;audio/webm;image/svg+xml;
+StartupNotify=true
+StartupWMClass=Microsoft-edge
+Actions=new-private-window;
+
+[Desktop Action new-private-window]
+Name=New InPrivate Window
+Exec=/home/ABO4198/.local/bin/microsoft-edge-stable --inprivate
