@@ -17,15 +17,20 @@ change that was deployed, deferred, or intentionally skipped.
   had zero reachability, while public NTP worked and confirmed the offset.
   `systemd-timesyncd` is correctly masked because Chrony is the active NTP
   client. The tracked fallback source
-  `system/etc/chrony/sources.d/ubuntu-public-fallback.sources` must be installed
-  before Chrony can step the clock using the public Ubuntu pool:
+  `system/etc/chrony/sources.d/ubuntu-public-fallback.sources` is installed
+  on Ubuntu, but the corporate Ansible-managed `/etc/chrony/chrony.conf` omitted
+  the normal `sourcedir /etc/chrony/sources.d` directive, so the file was
+  initially invisible to Chrony. Add that include idempotently and restart
+  Chrony before forcing a step:
   `sudo install -o root -g root -m 0644
   ubuntu-thinkpad/system/etc/chrony/sources.d/ubuntu-public-fallback.sources
-  /etc/chrony/sources.d/ubuntu-public-fallback.sources`, then
-  `sudo chronyc reload sources && sudo chronyc makestep`. Verify with
-  `chronyc tracking` and `timedatectl`. The live install is pending because
-  this Sway session has no running Polkit agent and non-interactive sudo is
-  unavailable.
+  /etc/chrony/sources.d/ubuntu-public-fallback.sources`;
+  `sudo sh -c 'grep -qxF "sourcedir /etc/chrony/sources.d"
+  /etc/chrony/chrony.conf || printf "\nsourcedir /etc/chrony/sources.d\n" >>
+  /etc/chrony/chrony.conf'`, then
+  `sudo systemctl restart chrony && sudo chronyc makestep`. Verify with
+  `chronyc sources -v`, `chronyc tracking` and `timedatectl`. The managed
+  main config may remove this include on a later corporate Ansible run.
 - Applied from the pull: stock Sway now uses the playback-aware media idle
   inhibitor; browser fullscreen alone no longer inhibits idle. The continuous
   calendar, 5-second audio-output poll, one-pass `focus-window.sh`, expanded
@@ -89,6 +94,14 @@ change that was deployed, deferred, or intentionally skipped.
   `8bc8fe9bad9ea9be7215d22be1046da6d750d3a2f55c22fe7b49948eee3fbcf8`;
   config, style and scripts match the repository. The calendar is now one
   continuous Python process and the audio-output script polls every 5 seconds.
+- Freeze investigation on `2026-12-08`: the prior graphical boot stopped
+  recording at 11:06:34, Sway's debugger capture ended at 11:05:47 without a
+  compositor signal or assertion backtrace, and the new kernel boot began at
+  11:11. This does not match the previous SwayFX/SceneFX teardown crashes, but
+  a hard kernel/Intel DRM hang remains possible. The decisive previous-boot
+  evidence is protected on this corporate image; inspect
+  `sudo journalctl -k -b -1 --no-pager` for `i915`, `GPU`, `hang`, `reset`,
+  `watchdog` and `lockup` before classifying the freeze.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate
