@@ -9,18 +9,21 @@ This section is the handoff record between the personal CachyOS agent and the
 Ubuntu agent. Update it on every remote pull, including a note for each relevant
 change that was deployed, deferred, or intentionally skipped.
 
-- Last full sync: `2026-12-08`; Ubuntu pulled `524fdb9` from CachyOS.
-  The incoming change only adds a retry for the CachyOS rate-mirrors service,
-  so it has no Ubuntu deployment impact.
+- Last full sync: `2026-12-09`; Ubuntu integrated `5a359cc` from CachyOS.
+  The only applicable incoming change was the shared Waybar tooltip delay;
+  the CachyOS-side paths in the repository were not deployed to Ubuntu.
 - Tooltip hover delay: the shared Waybar patch now requires a minimum
   continuous hover time before a tooltip may open, set by the top-level
   `tooltip-delay` (800 ms) in the tracked bar config. CachyOS installed and
   verified the rebuilt 0.16.0 binary on `2026-12-08`: no tooltip at 615 ms,
   open at 1.1 s and still open after 2 s, a 250 ms pass-over leaves it closed,
   moving into the tooltip keeps it open, and clicking the tooltip or its
-  module dismisses it. Ubuntu has not pulled this change yet; after the next
-  pull, rebuild Waybar from `patches/waybar-hover-tooltips.patch.gz` and
-  restart it to pick up the delay.
+  module dismisses it. Ubuntu rebuilt 0.16.0 from the updated patch on
+  `2026-12-09`, deployed the 800 ms config, and restarted the single live
+  Waybar process. The Waybar, Hyprland and utils suites passed; a fresh full
+  Meson run only reports the gtk-layer-shell subproject's intentionally
+  disabled-test placeholder as a failure. The live binary SHA-256 is
+  `8c3abc6915af155926796e35a4633311dcb97ce238f2cabc667a7245dcba74f4`.
 - Ubuntu clock check: the system clock was about 71 seconds slow and Chrony
   was never synchronized. The five configured corporate/VPN NTP servers all
   had zero reachability, while public NTP worked and confirmed the offset.
@@ -100,7 +103,7 @@ change that was deployed, deferred, or intentionally skipped.
   inhibitor, pausing released it, and resuming held it again; the live script
   matches the repository.
 - Live Waybar: the click-dismiss patched 0.16.0 binary is running with SHA-256
-  `8bc8fe9bad9ea9be7215d22be1046da6d750d3a2f55c22fe7b49948eee3fbcf8`;
+  `8c3abc6915af155926796e35a4633311dcb97ce238f2cabc667a7245dcba74f4`;
   config, style and scripts match the repository. The calendar is now one
   continuous Python process and the audio-output script polls every 5 seconds.
 - Freeze investigation on `2026-12-08`: the prior graphical boot stopped
