@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="${DOTFILES_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}"
-[[ $EUID -ne 0 ]] || { echo "Run as your normal user; privileged operations use sudo." >&2; exit 1; }
+[[ $EUID -ne 0 || ${SYNC_ALLOW_ROOT:-0} == 1 ]] || { echo "Run as your normal user; privileged operations use sudo." >&2; exit 1; }
 ROOT="$(cd -- "$ROOT" && pwd)"
 command="${1:-check}"
 case "$command" in pull) command=collect ;; esac

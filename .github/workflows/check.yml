@@ -15,9 +15,16 @@ jobs:
       - name: Install validation tools
         run: pacman -Syu --noconfirm git sway foot zsh shellcheck
       - uses: actions/checkout@v4
+      - name: Prepare runtime dir for sway --validate
+        run: mkdir -p /tmp/xdg-runtime && chmod 700 /tmp/xdg-runtime
       - name: Repository validation (no live host)
         env:
           SYNC_HOST: ci
+          # Container steps run as root; sync.sh otherwise refuses root.
+          SYNC_ALLOW_ROOT: "1"
+          XDG_RUNTIME_DIR: /tmp/xdg-runtime
+          # sway --validate needs a backend; headless works without a seat.
+          WLR_BACKENDS: headless
         run: bash sync.sh check
       - name: ShellCheck
         run: shellcheck $(find . -name '*.sh' -not -path './.git/*')

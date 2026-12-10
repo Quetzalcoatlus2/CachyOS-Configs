@@ -232,9 +232,13 @@ record completion in a normal bullet.
   first real CI run is unverified until someone with GitHub access looks
   (installs `gh auth` on CachyOS are the user's to complete). Ubuntu action:
   none beyond pulling once pushed. The workflow commit is currently
-  local-only: GitHub rejected the push because the stored PAT lacks the
-  `workflow` scope. Remedy on CachyOS: `gh auth login --scopes
-  workflow,repo`, `gh auth setup-git`, then `git push`.
+  local-only at first: GitHub rejected the push because the stored PAT
+  lacked the `workflow` scope. The user completed `gh auth login --scopes
+  workflow,repo` + `gh auth setup-git` on 2026-12-10, after which the
+  workflow commit pushed; the first CI run then failed on the container
+  running as root (sync.sh root guard), fixed via the explicit
+  `SYNC_ALLOW_ROOT=1` opt-in plus `WLR_BACKENDS=headless` for
+  `sway --validate` without a seat (both simulated as root via polkit).
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
