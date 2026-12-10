@@ -184,4 +184,6 @@ The `ly` login manager runs its stock example config (verified identical to
 the packaged example), so it is intentionally untracked. A journald size cap
 (`system/etc/systemd/journald.conf.d/50-size-cap.conf`, 256M/64M) is tracked
 on both hosts and pending sudo deployment; until deployed, `sync.sh check`
-reports it MISSING-LIVE by design.
+reports it MISSING-LIVE by design. `update-all.sh --dry-run` smoke-tested
+clean end-to-end on 2026-12-10 (369 lines of checks, 0 updates pending, no
+reboot required); fwupd reports no firmware updates either.
