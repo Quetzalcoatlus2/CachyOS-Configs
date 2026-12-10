@@ -185,6 +185,11 @@ record completion in a normal bullet.
   behavioural difference against the 3600 s timeout) and the notifications
   interval change (2 s to 5 s) in the Waybar config, plus the awk-free
   `human()` in `netspeed.sh` (output verified identical on 13 test values).
+- PENDING(ubuntu, optional): move the guarded `fastfetch` block in
+  `ubuntu-thinkpad/.zshrc` below the Powerlevel10k instant-prompt block —
+  console output above the block can prevent instant prompt from engaging.
+  Cosmetic only; verify with `zsh -i -c exit` timing/no warnings after.
+  Added 2026-12-10.
   CachyOS freed 49 GB to 68 GB by deleting the paru clone cache and Shelly's
   nightly download cache; nothing Ubuntu-side to clean here.
 - Audit 5: `2026-12-10`; remaining scripts reviewed without defects
