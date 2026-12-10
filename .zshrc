@@ -44,8 +44,10 @@ function update {
   return "$rc"
 }
 
-eval "$(atuin init zsh)"
-bindkey -M vicmd '^R' atuin-search
+if command -v atuin >/dev/null 2>&1; then
+  eval "$(atuin init zsh)"
+  bindkey -M vicmd '^R' atuin-search
+fi
 setopt correct_all
 
 # Format man pages with bat syntax highlighting

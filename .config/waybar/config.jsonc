@@ -220,9 +220,9 @@
   "backlight": {
     "format": "🔆{percent}%",
     "tooltip": true,
-    "tooltip-format": "🔆 Display Luminance:\n•Brightness Level: {percent}%\n\nControls:\n•Scroll Up: Decrease brightness by 2%\n•Scroll Down: Increase brightness by 2%",
-    "on-scroll-up": "brightnessctl set 2%+",
-    "on-scroll-down": "brightnessctl set 2%-",
+    "tooltip-format": "🔆 Display Luminance:\n•Brightness Level: {percent}%\n\nControls:\n•Scroll Up: Decrease brightness by 2% (stops at 1%; a new scroll after a pause blacks the screen)\n•Scroll Down: Increase brightness by 2% (restores from black)",
+    "on-scroll-up": "$HOME/.config/waybar/scripts/brightness.sh up 2",
+    "on-scroll-down": "$HOME/.config/waybar/scripts/brightness.sh down 2 scroll",
     "reverse-scrolling": true,
     "reverse-mouse-scrolling": true
   },
