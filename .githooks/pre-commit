@@ -1,0 +1,30 @@
+#!/bin/sh
+# Pre-commit hook: syntax-check staged shell scripts, and lint them with
+# ShellCheck when available. Activate once per clone with:
+#   git config core.hooksPath .githooks
+set -eu
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+[ -n "$staged" ] || exit 0
+
+shell_files=""
+for f in $staged; do
+    case "$f" in
+        *.sh|*/scripts/*|.local/bin/*|sync.sh)
+            [ -f "$f" ] || continue
+            head -n 1 "$f" | grep -qE '^#!.*(bash|sh|zsh)' || continue
+            shell_files="$shell_files $f"
+            ;;
+    esac
+done
+[ -n "$shell_files" ] || exit 0
+
+# shellcheck disable=SC2086 # intentional splitting of the collected file list
+for f in $shell_files; do
+    bash -n "$f"
+done
+
+if command -v shellcheck >/dev/null 2>&1; then
+    # shellcheck disable=SC2086 # intentional splitting of the collected file list
+    shellcheck --severity=warning $shell_files
+fi

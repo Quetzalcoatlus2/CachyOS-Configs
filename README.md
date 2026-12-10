@@ -1,5 +1,7 @@
 # CachyOS configuration deployment
 
+[![check](https://github.com/Quetzalcoatlus2/CachyOS-Configs/actions/workflows/check.yml/badge.svg)](https://github.com/Quetzalcoatlus2/CachyOS-Configs/actions/workflows/check.yml)
+
 The CachyOS tree is home/ and system/. ubuntu-thinkpad/ stays separate; do not deploy the CachyOS system tree on Ubuntu. Its existing autotiling startup entry is unchanged.
 
 ## Commands
@@ -12,6 +14,8 @@ bash sync.sh deploy --dry-run
 bash sync.sh deploy
 bash sync.sh setup-timers
 ```
+
+Optionally activate the pre-commit hook once per clone (`git config core.hooksPath .githooks`): it syntax-checks staged shell scripts and lints them with ShellCheck when available. Dependabot proposes weekly `actions/checkout` updates.
 
 Only Git-tracked regular files under home/ and system/ are deployed. Untracked files are ignored; review and git add intended configuration files before deploying them. Executable permissions come from the Git index, not a blanket chmod. Validation checks shell and Zsh syntax, Python parsing, JSONC keys, Sway configs and duplicate bindings, foot configs, Waybar module and script references, shared Sway script parity, and the Ubuntu ThinkPad tree. It is not a full runtime test.
 
