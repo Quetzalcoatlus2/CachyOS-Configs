@@ -165,6 +165,15 @@ record completion in a normal bullet.
 - PENDING(ubuntu, verify): the swayidle resume command runs `sg video -c ".../brightness.sh wake"`; confirm `id` shows the `video` group for this user — if not, `sg` fails without a TTY at resume time and outputs stay powered off after idle. If missing, add the group (`sudo usermod -aG video $USER`, re-login required) or drop the `sg` wrapper if brightnessctl works without it. Added 2026-12-10.
 - Audit 4: `2026-12-10`; CachyOS `update-all.sh --dry-run` smoke-tested end-to-end clean (0 updates, kernel matches, no reboot needed), firmware reports no updates, outputs/fonts/login stack verified, and the Ubuntu brightness queue worker and simulink-tile-fix were reviewed without changes. No Ubuntu deployment required beyond the PENDING items above.
 - Waybar compactness revert: `2026-12-10`; the user rejected the audit's padding/`min-length` Waybar changes as too wide and asked for the compact layout back. Both trees are restored to the pre-audit Waybar state (`6a1ee3e`): network `min-length`/`max-length: 47`, unpadded `network-traffic.sh`, original Ubuntu `netspeed.sh` and configs, no `tnum` CSS. Ubuntu action: pull this revert and do not deploy the padded versions from `01e4319`/`290dba7`; the net module may truncate at 100% signal with very large rates — accepted trade-off for compactness.
+- Memory/cleanup audit: `2026-12-10`; persistent custom scripts measure only
+  ~95 MB PSS in total on CachyOS (Waybar 45 MB, calendar 12 MB), so the
+  scripts are not the memory pressure — Brave and the agent apps are. Ubuntu
+  actions from this pass: deploy the media-idle poll change (2 s to 5 s, no
+  behavioural difference against the 3600 s timeout) and the notifications
+  interval change (2 s to 5 s) in the Waybar config, plus the awk-free
+  `human()` in `netspeed.sh` (output verified identical on 13 test values).
+  CachyOS freed 49 GB to 68 GB by deleting the paru clone cache and Shelly's
+  nightly download cache; nothing Ubuntu-side to clean here.
 - Intentionally not deployed to Ubuntu: the personal CachyOS system tree,
   Paru/AUR and CachyOS firmware/bootloader policy, Fish, Shelly and OpenCode
   workflows, because those packages or host assumptions do not exist here.

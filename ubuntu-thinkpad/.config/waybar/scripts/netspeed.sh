@@ -4,13 +4,27 @@ export LC_NUMERIC=C
 PATH="$PATH:/usr/sbin:/sbin"
 
 human() { # $1 = bytes, $2 = suffix, $3 = separator before unit (default space)
+    # Pure shell arithmetic: avoids four awk forks per second in the loop below.
     sep=${3-' '}
-    awk -v b="$1" -v s="$2" -v g="$sep" 'BEGIN {
-        if (b >= 1073741824)     printf "%.2f%sGB%s", b / 1073741824, g, s
-        else if (b >= 1048576)   printf "%.1f%sMB%s", b / 1048576, g, s
-        else if (b >= 1024)      printf "%.1f%sKB%s", b / 1024, g, s
-        else                     printf "%d%sB%s", b, g, s
-    }'
+    b=$1
+    if [ "$b" -ge 1073741824 ]; then
+        whole=$((b / 1073741824))
+        hund=$((((b % 1073741824) * 100 + 536870912) / 1073741824))
+        if [ "$hund" -eq 100 ]; then whole=$((whole + 1)); hund=0; fi
+        printf '%d.%02d%sGB%s' "$whole" "$hund" "$sep" "$2"
+    elif [ "$b" -ge 1048576 ]; then
+        whole=$((b / 1048576))
+        tenth=$((((b % 1048576) * 10 + 524288) / 1048576))
+        if [ "$tenth" -eq 10 ]; then whole=$((whole + 1)); tenth=0; fi
+        printf '%d.%d%sMB%s' "$whole" "$tenth" "$sep" "$2"
+    elif [ "$b" -ge 1024 ]; then
+        whole=$((b / 1024))
+        tenth=$((((b % 1024) * 10 + 512) / 1024))
+        if [ "$tenth" -eq 10 ]; then whole=$((whole + 1)); tenth=0; fi
+        printf '%d.%d%sKB%s' "$whole" "$tenth" "$sep" "$2"
+    else
+        printf '%d%sB%s' "$b" "$sep" "$2"
+    fi
 }
 
 prev_rx=0

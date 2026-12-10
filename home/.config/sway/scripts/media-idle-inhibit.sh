@@ -160,5 +160,5 @@ while :; do
     else
         release
     fi
-    sleep 2 9>&-
+    sleep 5 9>&-
 done

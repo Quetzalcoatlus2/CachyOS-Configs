@@ -164,13 +164,25 @@ passing (16 battery-sleep + 9 update tests). Boot is firmware/initrd-bound
 (userspace graphical target in 5.4 s) and the top-blame services are the
 background mirror/keyring refreshes, so no boot change is pending.
 
-Manual cleanups are left to the user, with sizes at audit time: the paru
-clone cache (19 GB, `paru -Sc` cleans build files), Shelly's download cache
-(4.8 GB), Brave's cache (1.8 GB), the pacman package cache (2.9 GB, capped by
-paccache), and three downloaded videos in `~/Downloads` (118 GB total). Four
-stale `update-all.sh.bak.*`/`before-*` copies sit ignored (`.gitignore`) in
-the Waybar scripts directory in both the repo tree and live; delete when
-convenient. Nothing was deleted by the audit. The `backup` branch holds
+Safe cleanups were done on 2026-12-10 with the user's approval: the paru
+clone cache (19 GB of AUR build trees) and Shelly's firefox-nightly download
+cache (4.8 GB) were deleted and the four stale `update-all.sh.bak.*`/
+`before-*` copies removed from repo tree and live, taking free space from
+49 GB to 68 GB. The pacman package cache (2.9 GB) was already within the
+paccache retention policy (no candidates), Brave's cache (1.8 GB) is left to
+the browser's own clearing, and the three downloaded videos in `~/Downloads`
+(118 GB) are user data and were not touched.
+
+Memory footprint, measured 2026-12-10: all persistent custom processes
+together are only ~95 MB PSS (Waybar 45 MB, calendar 12 MB, autotiling 6 MB,
+mako 2 MB, media daemon and watchers ~1 MB), and the per-second script
+spawns (network-traffic, audio-output) peak at ~12 MB for milliseconds.
+Brave and the agent apps dominate RAM by two orders of magnitude, so no
+script restructuring is warranted; the media-idle poll and the notification
+count poll were relaxed from 2 s to 5 s to cut spawn churn (the idle timeout
+is one hour, so detection latency is irrelevant). The calendar stays a
+single continuous process (~14 MB RSS); `python3 -S`/arena tuning measured
+under 0.2 MB and was not applied. The `backup` branch holds
 automated snapshots of selected live configs (last snapshot 2026-12-08) and
 is reference-only, never merged into `main`. The io-scheduler udev warnings
 seen at the 2026-12-04 boot predate the TEST-guarded rule deployed on
@@ -179,7 +191,8 @@ should be warning-free. Also noted 2026-12-10: the tracked sysctl sets
 `vm.swappiness = 180` but the effective runtime value is 150 and no setter
 was found in sysctl files, the kernel command line, zram-generator, or
 Ananicy rules — left documented rather than churned. Two kernels are
-installed (`linux-cachyos-rc`, currently booted, and `linux-cachyos-bore-lto`).
+installed (`linux-cachyos-rc`, currently booted and the intended default per
+the user, and `linux-cachyos-bore-lto`).
 The `ly` login manager runs its stock example config (verified identical to
 the packaged example), so it is intentionally untracked. A journald size cap
 (`system/etc/systemd/journald.conf.d/50-size-cap.conf`, 256M/64M) is tracked
