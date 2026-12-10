@@ -119,7 +119,7 @@ if (( state_ok )); then
             body+=$'\n'"AUR/devel: $aur_count"
             (( flatpak_count > 0 )) && body+=$'\n'"Flatpak: $flatpak_count"
 
-            preview=$(awk 'NF >= 2 { print $2 }' "$state_file")
+            preview=$(awk 'NF >= 2 { print $2 }' "$state_file" | head -n 15)
             if [[ -n $preview ]]; then
                 body+=$'\n\n'"$(printf '%s\n' "$preview" | sed 's/^/• /')"
             fi
