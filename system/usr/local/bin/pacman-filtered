@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import codecs
 import ctypes
 import os
 import pty
@@ -84,13 +85,16 @@ os.close(slave_fd)
 ansi_re = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
 warn_re = re.compile(r"^warning:\s+\S+:\s+local\s+\([^)]+\)\s+is\s+newer\s+than\s+")
 
+decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
 buf = ""
 while True:
     try:
-        chunk = os.read(master_fd, 4096).decode("utf-8", errors="replace")
+        chunk = decoder.decode(os.read(master_fd, 4096))
         if not chunk:
+            buf += decoder.decode(b"", final=True)
             break
     except OSError:
+        buf += decoder.decode(b"", final=True)
         break
     buf += chunk
     while "\n" in buf:

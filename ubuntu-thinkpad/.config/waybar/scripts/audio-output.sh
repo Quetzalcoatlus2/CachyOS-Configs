@@ -22,8 +22,8 @@ fi
 
 # Older pactl versions (or a transient JSON failure) keep the text path.
 if [[ -z "$description" ]]; then
-  sink_name=$(pactl get-default-sink)
-  sink_info=$(pactl list sinks)
+  sink_name=$(pactl get-default-sink 2>/dev/null || true)
+  sink_info=$(pactl list sinks 2>/dev/null || true)
   sink_block=$(awk -v sink="$sink_name" '
     /^Sink #[0-9]+/ {
       if (found) exit

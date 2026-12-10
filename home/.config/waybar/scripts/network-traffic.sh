@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-STATE_FILE="/dev/shm/waybar_net_state"
-META_FILE="/dev/shm/waybar_net_meta"
+STATE_FILE="${XDG_RUNTIME_DIR:-/dev/shm}/waybar_net_state"
+META_FILE="${XDG_RUNTIME_DIR:-/dev/shm}/waybar_net_meta"
 
 format_rate() {
     local bps=$1

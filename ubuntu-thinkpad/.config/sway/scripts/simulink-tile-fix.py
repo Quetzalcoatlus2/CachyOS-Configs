@@ -50,7 +50,10 @@ def main():
         line = line.strip()
         if not line:
             continue
-        event = json.loads(line)
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
         container = event.get("container") or {}
         if event.get("change") not in ("new", "title") or not is_simulink(container):
             continue

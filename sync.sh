@@ -20,6 +20,7 @@ while IFS= read -r -d '' entry; do
 done < "$index"
 [[ ${#paths[@]} -gt 0 ]] || { echo "No tracked home/system files found" >&2; exit 1; }
 live_path() { case "$1" in home/*) printf '%s/%s' "$HOME" "${1#home/}" ;; system/*) printf '/%s' "${1#system/}" ;; esac; }
+host_id() { printf '%s' "${SYNC_HOST:-$(sed -n 's/^ID=//p' /etc/os-release 2>/dev/null | head -n 1)}"; }
 check_shell_syntax() {
     local rel="$1" first
     IFS= read -r first < "$ROOT/$rel" || true
@@ -141,10 +142,7 @@ PY
 # drift, because deploying over drift is sometimes exactly what is intended.
 live_drift() {
     local host status=0 pending
-    host="${SYNC_HOST:-}"
-    if [[ -z $host ]]; then
-        host="$(sed -n 's/^ID=//p' /etc/os-release 2>/dev/null | head -n 1)"
-    fi
+    host="$(host_id)"
     case "$host" in
         cachyos|arch) host=cachyos ;;
         ubuntu) host=ubuntu ;;
@@ -256,6 +254,7 @@ require_fifo() {
 }
 if [[ $command == check || $command == validate ]]; then validate; live_drift; exit; fi
 if [[ $command == setup-timers ]]; then
+    [[ $(host_id) != ubuntu ]] || { echo "setup-timers is CachyOS-only; refusing on the Ubuntu host." >&2; exit 1; }
     require_fifo
     sudo grep -qE '^ExecStartPre=/usr/local/bin/snapper-fifo.py --apply --limit 200$' /etc/systemd/system/snapper-cleanup.service.d/zz-fifo.conf
     state="$HOME/.local/state/cachyos-config-backups"
@@ -270,6 +269,12 @@ if [[ $command == setup-timers ]]; then
     echo "Timer setup complete; previous enablement states: $record"
     echo "No cleanup service or snapshot deletion was explicitly started."
     exit
+fi
+# deploy/collect write the CachyOS live paths (home/, system/); on the Ubuntu
+# host those trees must be copied manually per ubuntu-thinkpad/README.md.
+# A dry-run deploy only prints paths, so it stays allowed everywhere.
+if [[ $command == collect || ($command == deploy && ${2:-} != --dry-run) ]]; then
+    [[ $(host_id) != ubuntu ]] || { echo "Refusing to $command on the Ubuntu host: home/ and system/ are CachyOS live paths. Deploy ubuntu-thinkpad/ files manually per ubuntu-thinkpad/README.md." >&2; exit 1; }
 fi
 if [[ $command == deploy ]]; then
     validate

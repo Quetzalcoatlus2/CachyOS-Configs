@@ -242,6 +242,15 @@ record completion in a normal bullet.
   Iterated through five CI runs (safe.directory, diffutils/python, sway
   file-cap strip); run 48543842054 is green across Repository validation,
   ShellCheck and Unit tests.
+- Script hardening: `2026-12-10`; media-idle polls now run under `timeout 3`
+  so a stalled D-Bus/PipeWire cannot wedge the inhibitor loop (harness-tested
+  with a hanging playerctl stub), audio-output degrades to valid JSON when
+  pactl fails instead of exiting (both hosts), network-traffic state moved
+  from /dev/shm to $XDG_RUNTIME_DIR, pacman-filtered's PTY decoder is
+  incremental (no split-multibyte mojibake), simulink-tile-fix skips
+  malformed event lines instead of dying (harness-tested), and sync.sh now
+  refuses deploy/collect/setup-timers on the Ubuntu host. Ubuntu action:
+  deploy media-idle-inhibit.sh, audio-output.sh, simulink-tile-fix.py.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
