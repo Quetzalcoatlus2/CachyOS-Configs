@@ -44,7 +44,7 @@ case "${active_port,,} ${description,,}" in
   *portable*) device_icon="📱" ;;
   *car*) device_icon="🚗" ;;
   *speaker*) device_icon="" ;;
-  *) device_icon="🔈" ;;
+  *) device_icon="" ;;
 esac
 
 text="$device_icon"

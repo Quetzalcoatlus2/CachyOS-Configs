@@ -130,6 +130,7 @@
     "interval": 3600,
     "signal": 8,
     "return-type": "json",
+    "escape": true,
     "tooltip": true,
     "on-click": "foot -T 'System Update' bash \"$HOME/.config/waybar/scripts/update-all.sh\""
   },
@@ -151,7 +152,7 @@
       "critical": 90
     },
     "tooltip": true,
-    "tooltip-format": "⚡ Processor Telemetry:\n•Total CPU Load: {usage}%\n•Mean Frequency: {avg_frequency} GHz\n•System Load: {load}\n\nAction: Click to launch btop.",
+    "tooltip-format": "⚡ Processor Telemetry:\n•Total CPU Load: {usage}%\n•Frequency: {avg_frequency:.2f} GHz (min {min_frequency:.2f} / max {max_frequency:.2f})\n•System Load: {load:.2f}\n•Per-Core: {usage0}% {usage1}% {usage2}% {usage3}% {usage4}% {usage5}% {usage6}% {usage7}%\n\nAction: Click to launch btop.",
     "on-click": "foot -e btop"
   },
   "custom/memory": {
@@ -177,7 +178,7 @@
   "pulseaudio": {
     "format": "{icon}{volume}%",
     "max-volume": 100,
-    "format-muted": "🔇 Muted",
+    "format-muted": "🔇{volume}%",
     "format-icons": {
       "default": ["🔈", "🔉", "🔊"]
     },
@@ -212,7 +213,7 @@
   "backlight": {
     "format": "🔆{percent}%",
     "tooltip": true,
-    "tooltip-format": "🔆 Display Luminance:\n•Brightness Level: {percent}%\n•Driver: default backlight\n\nControls:\n•Scroll Up: Increase brightness by 2%\n•Scroll Down: Decrease brightness by 2% (stops at 1%; a new scroll after a pause blacks the screen; scroll up restores)",
+    "tooltip-format": "🔆 Display Luminance:\n•Brightness Level: {percent}%\n•Driver: default backlight\n\nControls:\n•Scroll Up: Decrease brightness by 2% (stops at 1%; a new scroll after a pause blacks the screen)\n•Scroll Down: Increase brightness by 2% (restores from black)",
     "on-scroll-up": "$HOME/.config/waybar/scripts/brightness.sh up 2",
     "on-scroll-down": "$HOME/.config/waybar/scripts/brightness.sh down 2 scroll",
     "reverse-scrolling": true,
@@ -225,13 +226,15 @@
       "critical": 20,
       "danger": 15
     },
-    "format": "🔋{capacity}% {time}",
-    "format-charging": "🔌{capacity}% {time}",
+    "format": "🔋{icon}{capacity}% ({time})",
+    "format-discharging": "🔋{icon}{capacity}% ({time})",
+    "format-charging": "🔌{capacity}% ({time})",
     "format-plugged": "🔌{capacity}%",
     "format-full": "🔋{capacity}% (FULL)",
+    "format-alt": "🔋{icon} {time}",
     "format-time": "{H}h:{M}min",
     "tooltip": true,
-    "tooltip-format": "🔋 Power Subsystem Metrics:\n•Charge Level: {capacity}%\n•Estimated Runtime: {time}"
+    "tooltip-format": "🔋 Power Subsystem Metrics:\n•Charge Level: {capacity}%\n•Estimated Runtime: {time}\n•Current Consumption: {power:.2f} W\n•Battery Health: {health}%\n•Total Charge Cycles: {cycles}"
   },
   "custom/clock": {
     "format": "{}",

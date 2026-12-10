@@ -54,6 +54,10 @@ while :; do
             band=""
             chan=""
             freq=""
+            apmac=""
+            rxrate=""
+            txrate=""
+            gw=$(ip route show default 2>/dev/null | awk '{print $3; exit}')
             if command -v iw >/dev/null 2>&1; then
                 link=$(iw dev "$iface" link 2>/dev/null)
                 ssid_raw=$(printf '%s\n' "$link" | sed -n 's/^\tSSID: //p' | head -n 1)
@@ -61,6 +65,9 @@ while :; do
                 freq=$(printf '%s\n' "$link" | awk '/freq:/ {f = $2; sub(/\..*/, "", f); print f; exit}')
                 info=$(iw dev "$iface" info 2>/dev/null)
                 chan=$(printf '%s\n' "$info" | awk '/channel/ {print $2; exit}')
+                apmac=$(printf '%s\n' "$link" | awk '/^Connected to/ {print $3; exit}')
+                rxrate=$(printf '%s\n' "$link" | awk '/rx bitrate:/ {print $3" "$4; exit}')
+                txrate=$(printf '%s\n' "$link" | awk '/tx bitrate:/ {print $3" "$4; exit}')
             fi
             if [ -z "$ssid_raw" ]; then
                 wifi=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null | awk -F: '$1 == "yes" { print $2 "|" $3; exit }')
@@ -115,8 +122,13 @@ while :; do
             net_icon="🌐"
         fi
         tip="$net_icon Network Connection ($iface):\n•Wi-Fi Name: ${ssid:-none}"
+        [ -n "$apmac" ] && tip="$tip\n•Access Point: $apmac"
         [ -n "$band" ] && tip="$tip\n•Band: $band (channel $chan)"
-        tip="$tip\n•Signal Quality: ${sigtxt:-n/a}\n•IP Address: ${addr:-none}\n•Download: $down\n•Upload: $up\n•Total Received (since boot): $(human "$rx" "")\n•Total Sent (since boot): $(human "$tx" "")\n\nAction: Click to launch nmtui."
+        tip="$tip\n•Signal Quality: ${sigtxt:-n/a}"
+        [ -n "$rxrate" ] && tip="$tip\n•Link Rate: $rxrate / $txrate"
+        tip="$tip\n•IP Address: ${addr:-none}"
+        [ -n "$gw" ] && tip="$tip\n•Gateway: $gw"
+        tip="$tip\n•Download: $down\n•Upload: $up\n•Total Received (since boot): $(human "$rx" "")\n•Total Sent (since boot): $(human "$tx" "")\n\nAction: Click to launch nmtui."
     else
         ssid=""
         sig=""

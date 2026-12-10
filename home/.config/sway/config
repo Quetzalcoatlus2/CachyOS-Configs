@@ -261,9 +261,10 @@ bindsym $mod+r mode "resize"
     bindsym --locked XF86AudioNext exec playerctl next
     bindsym --locked XF86AudioStop exec playerctl stop
 
-    # Special keys to adjust brightness via brightnessctl
-    bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
-    bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
+    # Special keys adjust brightness via brightness.sh (batching, 1% floor,
+    # power-off at repeated down — same semantics as the Ubuntu ThinkPad).
+    bindsym --locked XF86MonBrightnessDown exec ~/.config/waybar/scripts/brightness.sh down 5 off
+    bindsym --locked XF86MonBrightnessUp exec ~/.config/waybar/scripts/brightness.sh up 5
 
     # Screenshot bindings
     bindsym Print exec sh -c 'REGION=$(slurp) && [ -n "$REGION" ] && grim -g "$REGION" - | wl-copy -t image/png'
@@ -286,8 +287,8 @@ bindsym $mod+r mode "resize"
     bindgesture swipe:3:up exec wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 10%+
     bindgesture swipe:3:down exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-
 
-    bindgesture swipe:4:up exec brightnessctl set 10%+
-    bindgesture swipe:4:down exec brightnessctl set 10%-
+    bindgesture swipe:4:up exec ~/.config/waybar/scripts/brightness.sh up 10
+    bindgesture swipe:4:down exec ~/.config/waybar/scripts/brightness.sh down 10 off
     bindgesture swipe:4:left exec playerctl previous
     bindgesture swipe:4:right exec playerctl next
 
@@ -366,7 +367,7 @@ exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 # Power and idle management
 # Lock after one hour of inactivity; keep the session awake while media plays.
 exec ~/.config/sway/scripts/media-idle-inhibit.sh
-exec swayidle -w timeout 3600 'swaylock -f -c 000000' timeout 3900 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' before-sleep 'swaylock -f -c 000000'
+exec swayidle -w timeout 3600 'swaylock -f -c 000000' timeout 3900 'swaymsg "output * power off"' resume '~/.config/waybar/scripts/brightness.sh wake' before-sleep 'swaylock -f -c 000000'
 
 # Power menu and lock bindings
 bindsym $mod+Shift+Escape exec ~/.config/waybar/scripts/power-menu.sh

@@ -280,6 +280,16 @@ record completion in a normal bullet.
   keep+delete, skip/quit; .dpkg-old gets edit/view/delete/skip). Interactive
   paths harness-tested via pty; 13 unit tests pass. Ubuntu action: deploy
   `update-all.sh` and `updates.sh`.
+- Audit 15 (feature parity sweep): `2026-12-10`; remaining behavior gaps
+  closed in both directions. CachyOS gained Ubuntu's brightness semantics
+  (`brightness.sh` ported: scroll batching, 1% floor, pause-to-black,
+  wake restores — stub-hardware tested; keys/gestures/scroll/swayidle-resume
+  rewired) and a guarded atuin init. Ubuntu gained CachyOS's battery
+  formats/tooltip (power/health/cycles, icon + alt format), CPU tooltip
+  (per-core, min/max frequency), pulseaudio muted format, netspeed tooltip
+  fields (AP MAC, link rate, gateway), widgets escape flag, corrected
+  backlight scroll-direction tooltip, and the empty default audio icon.
+  Ubuntu action: deploy the Waybar config and `audio-output.sh`/`netspeed.sh`.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
