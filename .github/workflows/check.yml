@@ -27,7 +27,7 @@ jobs:
           XDG_RUNTIME_DIR: /tmp/xdg-runtime
           # sway --validate needs a backend; headless works without a seat.
           WLR_BACKENDS: headless
-        run: bash sync.sh check
+        run: bash -x sync.sh check
       - name: ShellCheck
         run: shellcheck $(find . -name '*.sh' -not -path './.git/*')
       - name: Unit tests
