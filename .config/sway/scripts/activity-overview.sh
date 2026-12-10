@@ -48,6 +48,7 @@ picker() {
 
 case "${1:-windows}" in
     windows)
+        # shellcheck disable=SC2016 # single quotes are intentional: $vars belong to the jq program
         mapfile -t rows < <(
             "$swaymsg" -t get_tree | "$jq" -r '
                 [ .. | objects

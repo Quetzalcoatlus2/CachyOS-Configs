@@ -63,7 +63,9 @@ playing() {
     # Query MPRIS first and in one call: a Playing player is enough to inhibit,
     # even when no sink is RUNNING (muted or silent playback still counts).
     if [ "$have_playerctl" -eq 1 ]; then
-        players=$(playerctl -a status --format '{{playerName}} {{status}}' 2>/dev/null) || players=
+        # timeout guards against a stalled D-Bus/PipeWire hanging the poll
+        # loop (and the inhibitor state) forever.
+        players=$(timeout 3 playerctl -a status --format '{{playerName}} {{status}}' 2>/dev/null) || players=
         while IFS= read -r line; do
             [ -n "$line" ] || continue
             # Read the status from the right: player names normally contain no
@@ -90,7 +92,7 @@ EOF
 
     sink_running=1
     if [ "$have_pactl" -eq 1 ]; then
-        if sinks=$(LC_ALL=C pactl list sinks 2>/dev/null); then
+        if sinks=$(LC_ALL=C timeout 3 pactl list sinks 2>/dev/null); then
             printf '%s\n' "$sinks" | grep -q '^[[:space:]]*State: RUNNING$' || sink_running=0
         fi
     fi
@@ -98,7 +100,7 @@ EOF
     [ "$sink_running" -eq 1 ] || return 1
 
     if [ "$have_pactl" -eq 1 ]; then
-        LC_ALL=C pactl list sink-inputs 2>/dev/null | awk -v names="$mpris_names" '
+        LC_ALL=C timeout 3 pactl list sink-inputs 2>/dev/null | awk -v names="$mpris_names" '
             function is_mpris(app,   i, n, parts) {
                 n = split(names, parts, " ")
                 for (i = 1; i <= n; i++)

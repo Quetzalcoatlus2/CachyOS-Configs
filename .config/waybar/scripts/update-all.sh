@@ -88,6 +88,7 @@ show_banner() {
     printf '\n'
 }
 
+# shellcheck disable=SC2329 # invoked indirectly via the EXIT trap below
 cleanup() {
     local rc=$?
     trap - EXIT INT TERM
@@ -608,6 +609,7 @@ review_cache() {
     fi
 
     local dry="$WORKDIR/paccache.dry"
+    # shellcheck disable=SC2024 # $dry is a user-owned temp file; sudo only runs paccache itself
     if ! sudo paccache -d -k 3 --min-mtime '30 days ago' >"$dry" 2>&1; then
         err "paccache dry run failed:"
         sed -n '1,40p' "$dry" >&2
@@ -617,10 +619,10 @@ review_cache() {
 
     printf '%s\n' "$(cat "$dry")"
 
-    local candidates=""
-    candidates=$(sed -n 's/.*finished dry run: \([0-9][0-9]*\) candidates.*/\1/p' "$dry" | tail -n 1)
+    local candidate_count=""
+    candidate_count=$(sed -n 's/.*finished dry run: \([0-9][0-9]*\) candidates.*/\1/p' "$dry" | tail -n 1)
 
-    if [[ -z $candidates ]]; then
+    if [[ -z $candidate_count ]]; then
         if grep -q 'no candidate packages' "$dry"; then
             ok "No cache candidates under the retention policy."
             CACHE_STATUS="nothing to remove"
@@ -631,14 +633,14 @@ review_cache() {
         return
     fi
 
-    if (( candidates == 0 )); then
+    if (( candidate_count == 0 )); then
         ok "No cache candidates under the retention policy."
         CACHE_STATUS="nothing to remove"
         return
     fi
 
-    info "$candidates candidate package(s) left for paccache.timer; no files were deleted now."
-    CACHE_STATUS="$candidates candidate(s) pending for paccache.timer"
+    info "$candidate_count candidate package(s) left for paccache.timer; no files were deleted now."
+    CACHE_STATUS="$candidate_count candidate(s) pending for paccache.timer"
 }
 
 _update_restart_permitted() {
@@ -673,7 +675,7 @@ _update_restart_permitted() {
                             wpa_supplicant*|iwd*|connman*|dhcpcd*|sshd*|ssh.service|\
                             udisks2*|lvm*|dm-event*|multipath*|cryptsetup*|\
                             sway*|app-*sway*|waybar*|foot*|app-*foot*|\
-                            graphical*.target|graphical-session*.target|\
+                            graphical*.target|\
                             snapper*|paccache*|limine-snapper-*|\
                             btrfs*|fstrim*|logrotate*|man-db*|plocate-*|updatedb*|\
                             fwupd*|packagekit*|cachyos-rate-mirrors*|bluetooth*|\
