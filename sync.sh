@@ -129,7 +129,113 @@ PY
     else
         echo "foot not found; skipping foot config validation" >&2
     fi
-    echo "Validated ${#paths[@]} tracked CachyOS files and the Ubuntu ThinkPad tree; this does not verify live deployment."
+    echo "Validated ${#paths[@]} tracked CachyOS files and the Ubuntu ThinkPad tree."
+}
+# Compares the repository against the live files of the host this script runs
+# on, so drift (live edited but not collected, or deployed file since changed)
+# is visible to whichever agent runs `check` next. Host detection uses
+# /etc/os-release ID (override with SYNC_HOST=cachyos|ubuntu). Root-only files
+# that cannot be read as the current user are reported as UNVERIFIED, not as
+# drift. Also prints the cross-host PENDING items recorded in the Ubuntu
+# ledger. Only the check/validate command runs this; deploy is not gated on
+# drift, because deploying over drift is sometimes exactly what is intended.
+live_drift() {
+    local host status=0 pending
+    host="${SYNC_HOST:-}"
+    if [[ -z $host ]]; then
+        host="$(sed -n 's/^ID=//p' /etc/os-release 2>/dev/null | head -n 1)"
+    fi
+    case "$host" in
+        cachyos|arch) host=cachyos ;;
+        ubuntu) host=ubuntu ;;
+        *) echo "Live drift check skipped: unknown host ID '${host:-unknown}' (set SYNC_HOST=cachyos|ubuntu to override)." >&2 ;;
+    esac
+    if [[ $host == cachyos || $host == ubuntu ]]; then
+        python3 - "$ROOT" "$host" <<'PY' || status=$?
+import hashlib, os, subprocess, sys
+from pathlib import Path
+root = Path(sys.argv[1]); host = sys.argv[2]; home = Path.home()
+def tracked(prefix):
+    out = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--', prefix], text=True)
+    return [line for line in out.splitlines() if line]
+pairs = []  # (repo-relative path, live path)
+if host == 'cachyos':
+    for rel in tracked('home/'):
+        # Live-specific provider list; never collected or deployed (see below).
+        if rel == 'home/.config/opencode/opencode.jsonc':
+            continue
+        pairs.append((rel, home / rel[len('home/'):]))
+    for rel in tracked('system/'):
+        pairs.append((rel, Path('/' + rel[len('system/'):])))
+else:
+    for rel in tracked('ubuntu-thinkpad/'):
+        rest = rel[len('ubuntu-thinkpad/'):]
+        if rest.startswith(('.config/', '.local/')) or rest in ('.zshrc', '.p10k.zsh'):
+            pairs.append((rel, home / rest))
+        elif rest.startswith('system/'):
+            # Repo-only documentation and tests under system/ are not deployed.
+            if rest == 'system/README.md' or rest.startswith('system/tests/'):
+                continue
+            pairs.append((rel, Path('/' + rest[len('system/'):])))
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+differs, missing, unverified, ok = [], [], [], 0
+for rel, live in pairs:
+    try:
+        repo_bytes = (root / rel).read_bytes()
+    except OSError:
+        continue
+    try:
+        live_bytes = live.read_bytes()
+    except PermissionError:
+        unverified.append(rel)
+        continue
+    except FileNotFoundError:
+        # A missing file under an unsearchable parent (e.g. /root/...) is
+        # unverifiable as this user, not proven absent.
+        blocked, parent = False, live.parent
+        while True:
+            try:
+                parent.stat()
+                break
+            except PermissionError:
+                blocked = True
+                break
+            except FileNotFoundError:
+                if parent.parent == parent:
+                    break
+                parent = parent.parent
+        (unverified if blocked else missing).append(rel)
+        continue
+    except OSError:
+        unverified.append(rel)
+        continue
+    if digest(repo_bytes) != digest(live_bytes):
+        differs.append(rel)
+    else:
+        ok += 1
+print(f"Live drift check ({host} host, {len(pairs)} deployed files): {ok} match live")
+for rel in differs:
+    print(f"  DIFFERS {rel}")
+for rel in missing:
+    print(f"  MISSING-LIVE {rel}")
+for rel in unverified:
+    print(f"  UNVERIFIED (root-only, needs sudo to compare) {rel}")
+sys.exit(1 if differs or missing else 0)
+PY
+    fi
+    pending="$(grep -E '^- PENDING\(' "$ROOT/ubuntu-thinkpad/README.md" || true)"
+    if [[ -n $pending ]]; then
+        echo "Cross-host PENDING items from the ubuntu-thinkpad/README.md ledger:"
+        printf '%s\n' "$pending"
+    fi
+    if (( status != 0 )); then
+        echo "Live drift found. Resolve it first: collect live files into the repo" >&2
+        echo "(CachyOS: ./sync.sh collect; Ubuntu: copy live files into the ubuntu-thinkpad/ tree)" >&2
+        echo "for files whose live version is intended, or deploy the repo copies where the repo is intended." >&2
+        return 1
+    fi
+    return 0
 }
 require_fifo() {
     [[ -f /usr/local/bin/snapper-fifo.py ]] || { echo "Existing FIFO script required; no replacement is supplied." >&2; return 1; }
@@ -138,7 +244,7 @@ require_fifo() {
         sudo grep -qE "^${key}=\"no\"$" /etc/snapper/configs/root || { echo "Unexpected Snapper policy: $key must remain no" >&2; return 1; }
     done
 }
-if [[ $command == check || $command == validate ]]; then validate; exit; fi
+if [[ $command == check || $command == validate ]]; then validate; live_drift; exit; fi
 if [[ $command == setup-timers ]]; then
     require_fifo
     sudo grep -qE '^ExecStartPre=/usr/local/bin/snapper-fifo.py --apply --limit 200$' /etc/systemd/system/snapper-cleanup.service.d/zz-fifo.conf

@@ -7,11 +7,24 @@ USB-C/USB-A DisplayLink dock (DUD9011D1), on Ubuntu 22.04.
 
 This section is the handoff record between the personal CachyOS agent and the
 Ubuntu agent. Update it on every remote pull, including a note for each relevant
-change that was deployed, deferred, or intentionally skipped.
+change that was deployed, deferred, or intentionally skipped. The full protocol
+is "Agent coordination" in `../README.md`; in short: run `bash sync.sh check`
+after every pull (it reports this host's live drift and prints every open
+PENDING bullet), classify each incoming commit by path, and record the outcome
+here. Any action a host still owes is a bullet starting `- PENDING(host):`
+with the exact command(s) and the date added; delete the bullet when done and
+record completion in a normal bullet.
 
 - Last full sync: `2026-12-09`; Ubuntu integrated `5a359cc` from CachyOS.
   The only applicable incoming change was the shared Waybar tooltip delay;
   the CachyOS-side paths in the repository were not deployed to Ubuntu.
+- Agent protocol + drift check: `2026-12-10`; CachyOS added live-drift
+  detection to `sync.sh check` (compares this host's `ubuntu-thinkpad/` tree
+  against live `$HOME` and `/` paths) and standardized the PENDING bullets
+  below. Ubuntu action on next pull: run `bash sync.sh check`, resolve any
+  reported drift, then work the `PENDING(ubuntu)` items when sudo or physical
+  access is available. The CachyOS-only Shelly/qBittorrent refresh in
+  `9009e2f` has no Ubuntu impact.
 - Tooltip hover delay: the shared Waybar patch now requires a minimum
   continuous hover time before a tooltip may open, set by the top-level
   `tooltip-delay` (800 ms) in the tracked bar config. CachyOS installed and
@@ -56,15 +69,14 @@ change that was deployed, deferred, or intentionally skipped.
   `swayidle` has logind support and still uses 3600/3900-second timeouts.
   No active playback was present during this sync, so the MPRIS/audio hold and
   release transition was not forced; the daemon is installed and running.
-- System deployment pending: the updated
-  `system/usr/local/libexec/battery-suspend-then-hibernate.py` is tested (all
-  16 tests pass) but not installed because this session has no non-interactive
-  sudo. The tracked drop-in remains active with the older helper until the
-  following root install is run from the repository root:
+- PENDING(ubuntu, verify): force one media idle-inhibitor cycle (playback held, pause released, swayidle log confirms both) and record the result here. Added 2026-12-10.
+- PENDING(ubuntu): install the updated battery-suspend helper and run its `--check`; blocked on interactive sudo. Added 2026-12-08. Commands: from the repository root,
   `sudo install -o root -g root -m 0644
   ubuntu-thinkpad/system/usr/local/libexec/battery-suspend-then-hibernate.py
   /usr/local/libexec/battery-suspend-then-hibernate.py`, then
   `sudo /usr/local/libexec/battery-suspend-then-hibernate.py --check`.
+  The new helper passes all 16 tests; until this runs the tracked drop-in
+  remains active with the older helper.
 - Previously applied to Ubuntu: rebuilt Waybar 0.16.0 from the updated
   `patches/waybar-hover-tooltips.patch.gz`, installed it at
   `/home/ABO4198/.local/bin/waybar`, and restarted Waybar. Clicking the tooltip
@@ -120,15 +132,19 @@ change that was deployed, deferred, or intentionally skipped.
   Other applications keep hardware acceleration. Set `EDGE_ENABLE_GPU=1` only
   for a one-off diagnostic launch. Fully exit Edge and relaunch it after
   deploying the wrapper.
+- PENDING(ubuntu, verify): confirm Edge was fully exited and relaunched through the wrapper (running `msedge` command line contains `--disable-gpu`) and record the result here. Added 2026-12-08.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate
   systemd drop-in match the repository. The battery helper replacement is
-  intentionally pending the privileged install noted above.
+  tracked as a PENDING(ubuntu) item above.
 - Active compositor: stock Sway 1.12 is live; the SwayFX/SceneFX path is no
   longer used.
-- Not independently verified from the user account: root-owned Micro files under
-  `system/root`; these require the documented privileged install step.
+- PENDING(ubuntu): install/verify the root-owned Micro config (settings.json, bindings.json, colorschemes/monokai-black.micro) under `/root/.config/micro`. Added 2026-12-08. Commands: from `ubuntu-thinkpad/`,
+  `for f in settings.json bindings.json
+  colorschemes/monokai-black.micro; do sudo install -D -o root -g root -m 0644
+  "system/root/.config/micro/$f" "/root/.config/micro/$f"; done` (see the
+  Micro section below). Not independently verified from the user account.
 - Intentionally not deployed to Ubuntu: the personal CachyOS system tree,
   Paru/AUR and CachyOS firmware/bootloader policy, Fish, Shelly and OpenCode
   workflows, because those packages or host assumptions do not exist here.

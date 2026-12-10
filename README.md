@@ -19,6 +19,17 @@ Deploy backs up each overwritten file under the printed private state directory 
 
 `home/.config/opencode/opencode.jsonc` is deliberately excluded from collect and deploy: the tracked file is a minimal stub, while the live file holds the user's provider list. A new machine gets the stub; an existing live file is left untouched.
 
+`check` also runs a live-drift comparison: it hashes this host's deployed files against the repository, lists any that differ or are missing live (root-only files are reported as UNVERIFIED, not drift), and prints the cross-host PENDING items from the Ubuntu ledger. Drift fails the check; deploy is not gated on it. Use `SYNC_HOST=cachyos|ubuntu` to override host detection from `/etc/os-release`.
+
+## Agent coordination (CachyOS <-> Ubuntu ThinkPad)
+
+Agents run on both hosts and hand work to each other through the ledger at the top of `ubuntu-thinkpad/README.md`. No side channel is assumed; the repository is the whole conversation.
+
+1. On every pull, the pulling agent runs `bash sync.sh check` first: it validates both trees, reports live drift for its own host, and prints every open `- PENDING(host):` ledger bullet. Drift is resolved before anything else (collect live into the repo when the live version is intended, deploy the repo copy when it is).
+2. On every push, the pushing agent classifies its own diff (`git show --stat`) per file path: `home/` and `system/` are CachyOS-only, `ubuntu-thinkpad/` files are Ubuntu-applicable, `sync.sh` and the READMEs apply to both. It adds a ledger bullet recording, for each relevant change, what the other host must do — deployed, deferred, intentionally skipped, or no impact — and updates the "Last full sync" bullet.
+3. Any action a host still owes is one ledger bullet starting `- PENDING(host):` containing the exact command(s) and the date added. When the owning agent completes it, it deletes the bullet and adds a normal completion bullet with the result (hashes, test outcomes). Nothing is silently skipped; if an item cannot be done, its bullet is rewritten to say why.
+4. A host that another agent cannot reach (ThinkPad offline, no sudo) is recorded as a PENDING bullet with the commands to run once access exists, never as assumed done.
+
 ## Snapshots and maintenance
 
 The existing /usr/local/bin/snapper-fifo.py implementation is preserved and required. The cleanup-service drop-in runs the FIFO cleanup as ExecStartPre with --limit 200, clears the vendor ExecStart so snapper's own number cleanup does not run, and keeps the vendor ExecStartPre/ExecStopPost hooks, including Limine's lock. The current implementation is tracked at system/usr/local/bin/snapper-fifo.py; review it before deploying to a fresh machine. No alternate deletion algorithm is introduced.
