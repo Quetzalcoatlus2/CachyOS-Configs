@@ -195,8 +195,20 @@ record completion in a normal bullet.
   Ubuntu's stock-Sway crash avoidance). The media-inhibitor hold was
   verified live under Brave playback with the new 5-second poll; release
   timing is unchanged logic previously verified. Suspend/hibernate were
-  deliberately not retested (would disrupt the live session). No Ubuntu
-  deployment required by this pass.
+  deliberately not retested (would disrupt the live session) — superseded
+  by Audit 8 below, tested live the same day with the user present. No Ubuntu
+  deployment required by that pass.
+- Audit 8: `2026-12-10`; suspend/hibernate live-tested on CachyOS with RTC
+  wakes (user present): direct deep suspend OK; logind suspend OK on retry
+  (first attempt failed only because the agent's own OpenChamber process was
+  in uninterruptible page-fault I/O and blocked the cgroup freezer for 60 s —
+  a test artifact, not a config defect; swaylock before-sleep engages).
+  Hibernate gets past freezing but image creation fails ENOMEM under the
+  agent session's memory pressure (needed 1,041,413 pages, available
+  1,008,134; swapfile 12G and resume offset verified correct). Retest from a
+  clean session expected to pass; if lid-close suspend-then-hibernate is
+  used under similar load it will wake back instead of hibernating. No
+  Ubuntu action; Ubuntu suspend-then-hibernate was not live-tested from here.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal

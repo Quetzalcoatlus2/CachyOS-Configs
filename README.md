@@ -210,4 +210,14 @@ Limine theme, and the shared kernel cmdline (`rcu_nocbs=all
 rcutree.enable_rcu_lazy=1 quiet nowatchdog splash rw rootflags=subvol=/@`
 plus the LUKS/resume UUIDs). `update-all.sh --dry-run` smoke-tested
 clean end-to-end on 2026-12-10 (369 lines of checks, 0 updates pending, no
-reboot required); fwupd reports no firmware updates either.
+reboot required); fwupd reports no firmware updates either. Suspend and
+hibernate were live-tested on 2026-12-10 with RTC wakes: deep suspend and
+logind suspend (including the before-sleep swaylock) work; one logind
+attempt failed only because the agent's OpenChamber process was in
+uninterruptible page-fault I/O and blocked the cgroup freezer. Hibernate
+image creation currently fails with ENOMEM under heavy memory pressure
+(needed 1,041,413 pages vs 1,008,134 available — Brave plus the agent apps),
+while the swapfile (12G) and resume offset are verified correct, so
+hibernate should be retested from a clean session; lid-close
+suspend-then-hibernate under similar load will wake back instead of
+hibernating.
