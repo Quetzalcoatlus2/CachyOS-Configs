@@ -263,6 +263,14 @@ record completion in a normal bullet.
   SSID/signal/band come from one `iw link` call (signal via the same
   dBm-to-percent formula as CachyOS), with the nmcli query kept as fallback
   when iw yields nothing. Ubuntu action: deploy `netspeed.sh`.
+- Audit 13: `2026-12-10`; Ubuntu's update flow now mirrors the CachyOS
+  `update-all.sh` phases with APT equivalents (counts incl. security subset,
+  autoremove review, cache report, .dpkg-* conffile diffs, deleted-library
+  diagnostic report-only, kernel/reboot check, summary) and the widget
+  gained state-change notifications. `paru` itself is Arch-only and cannot
+  exist here; the phase structure and safety properties carry over.
+  Ubuntu action: deploy `update-all.sh` and `updates.sh` (tests updated:
+  11 passing, incl. new state-change and autoremove dry-run tests).
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
@@ -392,8 +400,14 @@ lets the count be complete. Upgrades use
 Clicking opens the private foot terminal, refreshes indexes with sudo, and lets
 APT show its upgrade plan and ask for confirmation. Failures remain visible in
 the terminal; Waybar refreshes when the workflow exits. Reboots are reported,
-not initiated. No extra service restarts, package removal or cache cleanup are
-requested (package maintainer scripts may still restart services normally).
+not initiated. After upgrading it mirrors the CachyOS phases with APT
+equivalents: an autoremove review (simulated list, prompted before running),
+an archive-cache report (apt's autoclean timer manages pruning), `.dpkg-*`
+conffile leftovers with optional diffs, a deleted-library process diagnostic
+(report only — nothing is restarted automatically), and a kernel/reboot
+check, ending in a summary. The widget likewise gained the CachyOS
+state-change notification (silent baseline, notify only when the pending set
+changes, never on partial-source runs).
 The interactive Zsh `update` function uses the same workflow.
 
 Run `bash ~/.config/waybar/scripts/update-all.sh --dry-run` for a read-only

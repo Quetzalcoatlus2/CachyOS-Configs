@@ -20,9 +20,11 @@ class UpdateTests(unittest.TestCase):
             UPDATE_ALL_NO_PAUSE="1",
             UPDATE_ALL_NO_BANNER="1",
             CALLS=str(self.root / "calls"),
+            XDG_STATE_HOME=str(self.root / "state"),
         )
         self.stub("pgrep", "exit 1")
         self.stub("sudo", 'printf "%s\\n" "$*" >> "$CALLS"\nexit "${SUDO_RC:-0}"')
+        self.stub("notify-send", 'printf "NOTIFY: %s\\n" "$*" >> "$CALLS"')
 
     def stub(self, name, body):
         path = self.root / name
@@ -97,6 +99,36 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / "calls").read_text().splitlines(),
                          ["apt-get -o APT::Update::Error-Mode=any update", "apt-get --with-new-pkgs upgrade"])
+
+    def test_state_change_notifies_once(self):
+        self.stub("apt-get", "echo 'Inst pkg1'; echo 'Inst pkg2'")
+        result = self.run_script("updates.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("NOTIFY", (self.root / "calls").read_text() if (self.root / "calls").exists() else "")
+        self.stub("apt-get", "echo 'Inst pkg1'; echo 'Inst pkg2'; echo 'Inst pkg3'")
+        result = self.run_script("updates.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = (self.root / "calls").read_text()
+        self.assertIn("NOTIFY:", calls)
+        self.assertIn("changed: 3", calls)
+        result = self.run_script("updates.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # Unchanged set: no second notification.
+        self.assertEqual((self.root / "calls").read_text().count("NOTIFY:"), 1)
+
+    def test_autoremove_listing_in_dry_run(self):
+        self.stub("apt-get", (
+            'case "$*" in '
+            '*autoremove*) printf "The following packages will be REMOVED:\\n  libold1 libold2\\n\\n0 upgraded, 0 newly installed, 2 to remove and 0 not upgraded.\\n" ;; '
+            '*) echo "Inst pkg" ;; '
+            'esac'
+        ))
+        result = self.run_script("update-all.sh", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("libold1", result.stdout)
+        self.assertIn("dry-run (2 listed)", result.stdout)
+        self.assertTrue(result.stdout.count("libold1") >= 1)
+        self.assertFalse((self.root / "calls").exists())
 
     def test_bad_arguments(self):
         result = self.run_script("update-all.sh", "--dry-run", "extra")

@@ -47,6 +47,40 @@ elif (( n <= 35 )); then
 else
     class=high
 fi
+# State-change notification, mirroring the CachyOS widget: remember the
+# comparable package set and notify only when it changes. Untrusted runs
+# (simulation failure or partial sources) never touch the state.
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/waybar-updates"
+state_file="$state_dir/packages"
+state_ok=1
+(( rc == 0 )) || state_ok=0
+[[ -z $partial ]] || state_ok=0
+if (( state_ok )) && mkdir -p "$state_dir" 2>/dev/null; then
+    new_state=$(printf '%s\n' "$output" | grep '^Inst ' | sort || true)
+    if [[ ! -f $state_file ]]; then
+        # First run: remember the baseline without notifying.
+        printf '%s' "$new_state" > "$state_file" 2>/dev/null || true
+    elif ! cmp -s <(printf '%s' "$new_state") "$state_file" 2>/dev/null; then
+        old_total=$(grep -c '^Inst ' "$state_file" 2>/dev/null || true)
+        if (( n > 0 )); then
+            if (( old_total == 0 )); then
+                title="APT updates available: $n"
+            else
+                title="APT updates changed: $n"
+            fi
+            security_count=$(printf '%s\n' "$output" | grep -c -- '-security' || true)
+            body="Security updates: $security_count"
+            preview=$(printf '%s\n' "$output" | awk '/^Inst / {print $2}' | head -n 15 | sed 's/^/• /')
+            [[ -n $preview ]] && body+=$'\n\n'"$preview"
+            command -v notify-send >/dev/null 2>&1 && notify-send -a "System Updates" -i system-software-update "$title" "$body" 2>/dev/null || true
+        elif (( old_total > 0 )); then
+            command -v notify-send >/dev/null 2>&1 && notify-send -a "System Updates" -i system-software-update \
+                "System is up to date" "No APT updates remain." 2>/dev/null || true
+        fi
+        printf '%s' "$new_state" > "$state_file" 2>/dev/null || true
+    fi
+fi
+
 python3 - "$n" "$class" "$tip" <<'PY'
 import html
 import json
