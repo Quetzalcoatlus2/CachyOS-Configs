@@ -271,6 +271,15 @@ record completion in a normal bullet.
   exist here; the phase structure and safety properties carry over.
   Ubuntu action: deploy `update-all.sh` and `updates.sh` (tests updated:
   11 passing, incl. new state-change and autoremove dry-run tests).
+- Audit 14: `2026-12-10`; parity-tightening of the Ubuntu update experience
+  to match CachyOS as closely as APT allows: upfront `sudo -v` auth, security
+  updates listed by name before upgrading, simulation failures surfaced in
+  the summary's error list, fwupd needs-reboot detection in the kernel
+  check, widget tooltip timestamps, and per-file conffile actions mirroring
+  pacnew review (diff, replace with timestamped backup, edit, view,
+  keep+delete, skip/quit; .dpkg-old gets edit/view/delete/skip). Interactive
+  paths harness-tested via pty; 13 unit tests pass. Ubuntu action: deploy
+  `update-all.sh` and `updates.sh`.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal

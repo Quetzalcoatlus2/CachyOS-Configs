@@ -24,6 +24,8 @@ if (( $# > 1 )); then
 fi
 
 WORKDIR=""
+SIM_OUT=""
+ERRORS=()
 INIT_TOTAL=0
 INIT_SECURITY=0
 FINAL_TOTAL=0
@@ -78,20 +80,28 @@ ask_yes_no() {
 # Simulation-based counts, mirroring collect_counts() on CachyOS. Sets
 # C_TOTAL/C_SECURITY from `apt-get -s upgrade` output in $WORKDIR/sim.out.
 collect_counts() {
-    local out=$1
+    local out=$1 rc message
+    SIM_OUT=$out
     C_TOTAL=0
     C_SECURITY=0
-    if apt-get -s --with-new-pkgs upgrade >"$out" 2>/dev/null; then
+    if apt-get -s --with-new-pkgs upgrade >"$out" 2>"$out.err"; then
         C_TOTAL=$(grep -c '^Inst ' "$out" || true)
         C_SECURITY=$(grep -c -- '-security' "$out" || true)
     else
-        warn "APT simulation unavailable (apt-get -s upgrade failed); counts shown as 0."
+        rc=$?
+        message=$(head -n 1 "$out.err" 2>/dev/null)
+        warn "APT simulation unavailable (exit $rc)${message:+: $message}; counts shown as 0."
+        ERRORS+=("APT simulation failed (exit $rc)${message:+: $message}")
     fi
 }
 
 print_counts() {
     printf '  %-24s %s\n' "APT updates" "$C_TOTAL"
     printf '  %-24s %s\n' "Security updates" "$C_SECURITY"
+    if (( C_SECURITY > 0 )) && [[ -n $SIM_OUT && -f $SIM_OUT ]]; then
+        printf 'Security updates in plan:\n'
+        awk '/^Inst / && /-security/ {printf "  %s\n", $2}' "$SIM_OUT" | head -n 20
+    fi
 }
 
 review_autoremove() {
@@ -148,33 +158,250 @@ review_cache() {
     fi
 }
 
+show_diff() {
+    local old=$1 new=$2
+    if cmp -s -- "$old" "$new"; then
+        info "Files are identical."
+        return 0
+    fi
+    diff -u -- "$old" "$new" 2>/dev/null | head -n 60 || true
+}
+
+view_path() {
+    local path=$1
+    if command -v less >/dev/null 2>&1 && [[ -t 1 ]]; then
+        less -R -- "$path"
+    else
+        sed -n '1,240p' -- "$path"
+    fi
+}
+
+edit_path() {
+    local path=$1 micro_path
+    micro_path=$(command -v micro 2>/dev/null || true)
+    if [[ -n $micro_path ]]; then
+        if ! sudo "$micro_path" -- "$path"; then
+            warn "Editor exited with an error; $path was not changed by this workflow."
+        fi
+    elif ! sudo -e -- "$path"; then
+        warn "Editor exited with an error; $path was not changed by this workflow."
+    fi
+}
+
+# Pending new conffile version (.dpkg-new): mirror of the CachyOS .pacnew
+# review — diff first, then replace (with timestamped backup) / edit /
+# view / keep-and-delete / skip / quit.
+review_one_dpkg_new() {
+    local file=$1
+    local base=${file%.dpkg-new}
+    local action backup
+
+    printf '\n%s\n' "$file"
+    if [[ -L $base ]]; then
+        warn "$base is a symlink; replacing it could break the link target. Prefer edit/merge."
+    fi
+    if [[ -f $base ]]; then
+        show_diff "$base" "$file"
+    else
+        warn "Current file $base does not exist."
+    fi
+
+    while :; do
+        printf 'Action [r]eplace current / [e]dit current / [v]iew new / [k]eep current+remove new / [s]kip / [q]uit: '
+        read -r action || { printf '\n'; return; }
+        action=${action:0:1}
+        printf '\n'
+        case $action in
+            r|R)
+                if [[ -L $base ]]; then
+                    warn "Refusing automatic replacement of a symlink; edit or merge manually."
+                    continue
+                fi
+                if [[ -e $base && ! -f $base ]]; then
+                    warn "Refusing to replace $base because it is not a regular file."
+                    continue
+                fi
+                if [[ -e $base ]]; then
+                    ask_yes_no "Replace $base with $file? A timestamped backup will be kept." || {
+                        info "Replacement cancelled."
+                        continue
+                    }
+                else
+                    ask_yes_no "Create $base from $file?" || {
+                        info "Creation cancelled."
+                        continue
+                    }
+                fi
+                backup=""
+                if [[ -e $base ]]; then
+                    backup="$base.pacorig.$(date +%Y%m%d-%H%M%S)"
+                    if ! sudo cp -a -- "$base" "$backup"; then
+                        warn "Could not create backup $backup; $file was left in place."
+                        continue
+                    fi
+                fi
+                if sudo cp -- "$file" "$base" && sudo rm -f -- "$file"; then
+                    if [[ -n $backup ]]; then
+                        ok "Replaced $base (backup: $backup)."
+                    else
+                        ok "Created $base from $file."
+                    fi
+                else
+                    warn "Replacement failed; $file was left in place."
+                fi
+                return
+                ;;
+            e|E)
+                if [[ -f $base ]]; then
+                    edit_path "$base"
+                else
+                    warn "Current file does not exist; use [v]iew or restore from $file."
+                fi
+                ;;
+            v|V)
+                view_path "$file"
+                ;;
+            k|K)
+                if ! ask_yes_no "Keep $base and delete $file? This discards the packaged version."; then
+                    info "Kept $file."
+                    continue
+                fi
+                if sudo rm -f -- "$file"; then
+                    ok "Removed $file; kept $base."
+                else
+                    warn "Could not remove $file."
+                fi
+                return
+                ;;
+            s|S)
+                info "Skipped $file."
+                return
+                ;;
+            q|Q)
+                REVIEW_QUIT=1
+                return
+                ;;
+            *)
+                warn "Unknown action."
+                ;;
+        esac
+    done
+}
+
+# Saved previous conffile version (.dpkg-old): mirror of the .pacsave flow,
+# minus restore (the current file always exists here; reverting is manual).
+review_one_dpkg_old() {
+    local file=$1
+    local base=${file%.dpkg-old}
+    local action
+
+    printf '\n%s\n' "$file"
+    if [[ -f $base ]]; then
+        show_diff "$base" "$file"
+    else
+        warn "No current $base exists; this is a saved configuration from a removed package."
+    fi
+
+    while :; do
+        printf 'Action [e]dit save / [v]iew save / [d]elete save / [s]kip / [q]uit: '
+        read -r action || { printf '\n'; return; }
+        action=${action:0:1}
+        printf '\n'
+        case $action in
+            e|E)
+                edit_path "$file"
+                ;;
+            v|V)
+                view_path "$file"
+                ;;
+            d|D)
+                if ! ask_yes_no "Delete $file permanently?"; then
+                    info "Delete cancelled."
+                    continue
+                fi
+                if sudo rm -f -- "$file"; then
+                    ok "Deleted $file."
+                else
+                    warn "Could not delete $file."
+                fi
+                return
+                ;;
+            s|S)
+                info "Skipped $file."
+                return
+                ;;
+            q|Q)
+                REVIEW_QUIT=1
+                return
+                ;;
+            *)
+                warn "Unknown action."
+                ;;
+        esac
+    done
+}
+
 review_conffiles() {
-    section "Config file leftovers (.dpkg-*)"
+    section "Config file review"
     local -a leftovers=()
     while IFS= read -r f; do
         leftovers+=("$f")
-    done < <(find /etc -maxdepth 4 \( -name '*.dpkg-old' -o -name '*.dpkg-new' -o -name '*.dpkg-dist' \) 2>/dev/null)
+    done < <(find /etc -xdev -maxdepth 4 \( -name '*.dpkg-old' -o -name '*.dpkg-new' -o -name '*.dpkg-dist' \) -print 2>/dev/null | LC_ALL=C sort)
+
+    CONFFILE_STATUS=${#leftovers[@]}
     if (( ${#leftovers[@]} == 0 )); then
-        ok "No .dpkg-* leftovers in /etc."
-        CONFFILE_STATUS="none"
+        ok "No .dpkg-* leftover files found."
         return
     fi
-    printf 'Leftover dpkg conffile versions (%d):\n' "${#leftovers[@]}"
+
+    printf 'Pending configuration files (%d):\n' "${#leftovers[@]}"
     printf '  %s\n' "${leftovers[@]}"
+
     if (( dry_run )); then
-        CONFFILE_STATUS="dry-run (${#leftovers[@]} listed)"
+        info "[dry-run] Would review each file above interactively."
+        CONFFILE_STATUS="dry-run (${#leftovers[@]} pending review)"
         return
     fi
-    CONFFILE_STATUS="${#leftovers[@]} leftover(s) listed"
-    if ask_yes_no "Show diffs against the current configuration files?"; then
-        local f base
-        for f in "${leftovers[@]}"; do
-            base=$(printf '%s' "$f" | sed 's/\.dpkg-[a-z]*$//')
-            printf '\n--- %s vs %s ---\n' "$base" "$f"
-            diff -u "$base" "$f" 2>/dev/null | head -n 60 || true
-        done
+
+    if [[ ! -t 0 ]]; then
+        info "Non-interactive stdin; leftovers listed only."
+        CONFFILE_STATUS="${#leftovers[@]} listed (non-interactive)"
+        return
+    fi
+
+    warn "Review carefully before replacing a file; packaged defaults can drop local settings."
+    REVIEW_QUIT=0
+    local file base
+    for file in "${leftovers[@]}"; do
+        [[ -e $file ]] || continue
+        case $file in
+            *.dpkg-new) review_one_dpkg_new "$file" ;;
+            *.dpkg-old) review_one_dpkg_old "$file" ;;
+            *.dpkg-dist)
+                base=$(printf '%s' "$file" | sed 's/\.dpkg-dist$//')
+                printf '\n%s\n' "$file"
+                if [[ -f $base ]]; then
+                    show_diff "$base" "$file"
+                else
+                    warn "No current $base exists; this is a packaged default with no live counterpart."
+                fi
+                ;;
+        esac
+        (( REVIEW_QUIT )) && break
+    done
+
+    leftovers=()
+    while IFS= read -r f; do
+        leftovers+=("$f")
+    done < <(find /etc -xdev -maxdepth 4 \( -name '*.dpkg-old' -o -name '*.dpkg-new' -o -name '*.dpkg-dist' \) -print 2>/dev/null | LC_ALL=C sort)
+    CONFFILE_STATUS=${#leftovers[@]}
+    if (( ${#leftovers[@]} > 0 )); then
+        warn "${#leftovers[@]} configuration file(s) still need review."
+    else
+        ok "All configuration files reviewed."
     fi
 }
+
 
 service_diagnostic() {
     section "Service restart diagnostic"
@@ -216,29 +443,41 @@ service_diagnostic() {
 
 kernel_check() {
     section "Kernel and reboot check"
-    local running newest
+    local running newest kernel_reboot=0 fwupd_reboot=0
     running=$(uname -r)
     newest=$(find /boot -maxdepth 1 -name 'vmlinuz-*' 2>/dev/null | sort -V | tail -n 1 | sed 's/.*vmlinuz-//')
+
     if [[ -z $newest ]]; then
-        warn "No kernel images found in /boot; cannot determine reboot need."
-        REBOOT_STATUS="unknown (no /boot images)"
-        return
-    fi
-    if [[ $running == "$newest" ]]; then
+        warn "No kernel images found in /boot; cannot determine reboot need from kernel versions."
+        kernel_reboot=1
+    elif [[ $running == "$newest" ]]; then
         ok "Running kernel $running is the newest installed ($newest)."
     else
         warn "Running kernel $running != newest installed $newest."
-        REBOOT_STATUS="recommended"
-        return
+        kernel_reboot=1
     fi
+
     if [[ -f /var/run/reboot-required ]]; then
         warn "System flags a reboot (/var/run/reboot-required)."
+        kernel_reboot=1
+    fi
+
+    if command -v fwupdmgr >/dev/null 2>&1; then
+        if timeout 15 fwupdmgr get-devices 2>/dev/null | grep -q 'Needs reboot'; then
+            fwupd_reboot=1
+            warn "fwupd reports a device with 'Update State: Needs reboot'."
+        fi
+    fi
+
+    if (( kernel_reboot || fwupd_reboot )); then
         REBOOT_STATUS="recommended"
+        warn "Reboot recommended after finishing. No reboot was performed automatically."
     else
         REBOOT_STATUS="not required"
         ok "No reboot required."
     fi
 }
+
 
 print_summary() {
     section "Result"
@@ -251,6 +490,13 @@ print_summary() {
     printf '  %-28s %s\n' "Config files remaining" "$CONFFILE_STATUS"
     printf '  %-28s %s\n' "Services" "$SERVICE_STATUS"
     printf '  %-28s %s\n' "Reboot" "$REBOOT_STATUS"
+    if (( ${#ERRORS[@]} > 0 )); then
+        printf '\n'
+        local message
+        for message in "${ERRORS[@]}"; do
+            warn "$message"
+        done
+    fi
 }
 
 if [[ ${UPDATE_ALL_NO_BANNER:-0} != 1 ]] && command -v fastfetch >/dev/null 2>&1; then
@@ -269,6 +515,9 @@ if (( dry_run )); then
     info "[dry-run] Would run: sudo apt-get -o APT::Update::Error-Mode=any update && sudo apt-get --with-new-pkgs upgrade"
     UPGRADE_STATUS="skipped (dry-run)"
 else
+    # Authenticate once up front (like the CachyOS flow) so later prompted
+    # steps such as autoremove do not re-prompt mid-review.
+    sudo -v || exit "$?"
     section "Refresh indexes"
     sudo apt-get -o APT::Update::Error-Mode=any update || exit "$?"
     printf '\nReview the upgrade plan below; APT will ask before installing.\n'

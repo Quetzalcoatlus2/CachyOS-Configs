@@ -91,14 +91,35 @@ class UpdateTests(unittest.TestCase):
         result = self.run_script("update-all.sh")
         self.assertEqual(result.returncode, 100)
         self.assertIn("failed (exit 100)", result.stderr)
-        self.assertEqual((self.root / "calls").read_text().splitlines(),
-                         ["apt-get -o APT::Update::Error-Mode=any update"])
+        self.assertEqual((self.root / "calls").read_text().splitlines(), ["-v"])
 
     def test_upgrade_follows_refresh(self):
         result = self.run_script("update-all.sh")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / "calls").read_text().splitlines(),
-                         ["apt-get -o APT::Update::Error-Mode=any update", "apt-get --with-new-pkgs upgrade"])
+                         ["-v", "apt-get -o APT::Update::Error-Mode=any update", "apt-get --with-new-pkgs upgrade"])
+
+    def test_security_listing_and_fwupd_reboot(self):
+        self.stub("apt-get", (
+            'case "$*" in '
+            '*-s*upgrade*) printf "Inst secpkg (1.0 Ubuntu:22.04/jammy-security [amd64])\\nInst plainpkg (2.0 Ubuntu:22.04/jammy [amd64])\\n" ;; '
+            'esac'
+        ))
+        self.stub("fwupdmgr", 'echo "  Update State: Needs reboot"')
+        result = self.run_script("update-all.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Security updates in plan:", result.stdout)
+        self.assertIn("secpkg", result.stdout)
+        self.assertNotIn("plainpkg", result.stdout.split("Security updates in plan:")[1].split("Refresh indexes")[0])
+        combined = result.stdout + result.stderr
+        self.assertIn("fwupd reports", combined)
+        self.assertIn("recommended", result.stdout)
+
+    def test_simulation_failure_in_summary(self):
+        self.stub("apt-get", 'echo "E: broken index" >&2; exit 100')
+        result = self.run_script("update-all.sh", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("APT simulation failed (exit 100)", result.stdout + result.stderr)
 
     def test_state_change_notifies_once(self):
         self.stub("apt-get", "echo 'Inst pkg1'; echo 'Inst pkg2'")
