@@ -161,6 +161,19 @@ record completion in a normal bullet.
   Micro section below). Not independently verified from the user account.
 - PENDING(ubuntu): deploy the LLMNR-off drop-in — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/resolved.conf.d/llmnr-no.conf /etc/systemd/resolved.conf.d/llmnr-no.conf && sudo systemctl restart systemd-resolved`; verify with `resolvectl llmnr` (Global: no). mDNS stays enabled. Added 2026-12-10.
 - CachyOS audit deploys completed: `2026-12-10`; the LLMNR-off and journald-cap drop-ins were installed via polkit and verified (`resolvectl llmnr` reports Global: no; journal at 49.5M under the new cap). Root Micro files and the Snapper config were hash-verified identical to the repository (all Snapper cleanup keys remain "no"). `/boot/limine.conf` was inspected and intentionally left untracked — limine-snapper-sync regenerates it with 200 snapshot entries on every transaction (369 KB), so its durable settings are recorded in `../README.md` instead of versioning the generated file.
+- PENDING(cachyos, optional): enroll TPM2 unlock for the LUKS volume —
+  confirm the partition with `lsblk -f` (the `crypto_LUKS` device), then
+  `sudo systemd-cryptenroll --tpm2-device=auto <device>`. The password slot
+  remains as fallback if PCRs change across firmware/kernel updates; test
+  the unlock at a reboot with the password ready. Added 2026-12-10.
+- Audit 7: `2026-12-10`; hibernate chain verified intact without rebooting
+  (12G swapfile, `map-swapfile` resume offset 3337964 matches the kernel
+  cmdline exactly) and the last Btrfs scrub finished clean. Limine
+  `default_entry: 2` verified correct (1-based, counts the `/+CachyOS`
+  directory, so it selects linux-cachyos-rc; `remember_last_entry` also
+  takes precedence). Dead Waybar CSS selectors for modules not present on
+  each host were removed from both stylesheets (launch-tested, bar
+  unchanged). No Ubuntu deployment beyond pulling.
 - PENDING(ubuntu): deploy the journald size cap — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/journald.conf.d/50-size-cap.conf /etc/systemd/journald.conf.d/50-size-cap.conf && sudo systemctl restart systemd-journald`; verify with `journalctl --disk-usage`. Added 2026-12-10.
 - PENDING(ubuntu, verify): the swayidle resume command runs `sg video -c ".../brightness.sh wake"`; confirm `id` shows the `video` group for this user — if not, `sg` fails without a TTY at resume time and outputs stay powered off after idle. If missing, add the group (`sudo usermod -aG video $USER`, re-login required) or drop the `sg` wrapper if brightnessctl works without it. Added 2026-12-10.
 - Audit 4: `2026-12-10`; CachyOS `update-all.sh --dry-run` smoke-tested end-to-end clean (0 updates, kernel matches, no reboot needed), firmware reports no updates, outputs/fonts/login stack verified, and the Ubuntu brightness queue worker and simulink-tile-fix were reviewed without changes. No Ubuntu deployment required beyond the PENDING items above.
