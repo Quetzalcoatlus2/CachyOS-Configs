@@ -239,6 +239,9 @@ record completion in a normal bullet.
   running as root (sync.sh root guard), fixed via the explicit
   `SYNC_ALLOW_ROOT=1` opt-in plus `WLR_BACKENDS=headless` for
   `sway --validate` without a seat (both simulated as root via polkit).
+  Iterated through five CI runs (safe.directory, diffutils/python, sway
+  file-cap strip); run 48543842054 is green across Repository validation,
+  ShellCheck and Unit tests.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal

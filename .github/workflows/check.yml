@@ -18,7 +18,7 @@ jobs:
           # The sway binary's file capabilities make exec fail with EPERM in
           # the container's bounding set; sway --validate needs no DRM caps.
           setcap -r /usr/bin/sway || true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Prepare runtime dir for sway --validate
         run: |
           mkdir -p /tmp/xdg-runtime && chmod 700 /tmp/xdg-runtime
