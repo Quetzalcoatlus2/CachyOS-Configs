@@ -161,6 +161,9 @@ record completion in a normal bullet.
   Micro section below). Not independently verified from the user account.
 - PENDING(ubuntu): deploy the LLMNR-off drop-in — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/resolved.conf.d/llmnr-no.conf /etc/systemd/resolved.conf.d/llmnr-no.conf && sudo systemctl restart systemd-resolved`; verify with `resolvectl llmnr` (Global: no). mDNS stays enabled. Added 2026-12-10.
 - PENDING(cachyos): deploy the LLMNR-off drop-in — `sudo install -D -o root -g root -m 0644 system/etc/systemd/resolved.conf.d/llmnr-no.conf /etc/systemd/resolved.conf.d/llmnr-no.conf && sudo systemctl restart systemd-resolved`; verify with `resolvectl llmnr` (Global: no). Until then, `sync.sh check` on CachyOS reports the file MISSING-LIVE by design. Added 2026-12-10.
+- PENDING(ubuntu): deploy the journald size cap — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/journald.conf.d/50-size-cap.conf /etc/systemd/journald.conf.d/50-size-cap.conf && sudo systemctl restart systemd-journald`; verify with `journalctl --disk-usage`. Added 2026-12-10.
+- PENDING(cachyos): deploy the journald size cap — `sudo install -D -o root -g root -m 0644 system/etc/systemd/journald.conf.d/50-size-cap.conf /etc/systemd/journald.conf.d/50-size-cap.conf && sudo systemctl restart systemd-journald`; verify with `journalctl --disk-usage`. Added 2026-12-10.
+- PENDING(cachyos, optional): version the bootloader config — `sudo install -o root -g root -m 0644 /boot/limine.conf system/boot/limine.conf` from the repository root, then commit; `/boot` is `umask=0077` so the config currently cannot be read or drift-checked without sudo. Added 2026-12-10.
 - Intentionally not deployed to Ubuntu: the personal CachyOS system tree,
   Paru/AUR and CachyOS firmware/bootloader policy, Fish, Shelly and OpenCode
   workflows, because those packages or host assumptions do not exist here.

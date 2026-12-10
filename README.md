@@ -175,4 +175,13 @@ automated snapshots of selected live configs (last snapshot 2026-12-08) and
 is reference-only, never merged into `main`. The io-scheduler udev warnings
 seen at the 2026-12-04 boot predate the TEST-guarded rule deployed on
 2026-12-06 (`adios` confirmed on the whole NVMe device); the next boot
-should be warning-free.
+should be warning-free. Also noted 2026-12-10: the tracked sysctl sets
+`vm.swappiness = 180` but the effective runtime value is 150 and no setter
+was found in sysctl files, the kernel command line, zram-generator, or
+Ananicy rules — left documented rather than churned. Two kernels are
+installed (`linux-cachyos-rc`, currently booted, and `linux-cachyos-bore-lto`).
+The `ly` login manager runs its stock example config (verified identical to
+the packaged example), so it is intentionally untracked. A journald size cap
+(`system/etc/systemd/journald.conf.d/50-size-cap.conf`, 256M/64M) is tracked
+on both hosts and pending sudo deployment; until deployed, `sync.sh check`
+reports it MISSING-LIVE by design.
