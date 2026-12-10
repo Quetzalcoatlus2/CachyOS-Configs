@@ -211,6 +211,10 @@ record completion in a normal bullet.
   hibernate attempt failed at the same freezer artifact; both hibernate
   blockers are test-session artifacts with numbers recorded above. No
   Ubuntu action; Ubuntu suspend-then-hibernate was not live-tested from here.
+  Two further hibernate attempts the same hour failed at the same freezer
+  artifact (agent I/O during the prepare phase); freezing succeeds only in
+  idle windows, which confirms both hibernate blockers are test-session
+  artifacts rather than configuration defects.
 - Audit 9: `2026-12-10`; shellcheck over all 37 tracked shell scripts found
   16 findings, all triaged: one redundant case pattern removed and one
   misleading variable renamed in `update-all.sh` (both branches
@@ -221,6 +225,16 @@ record completion in a normal bullet.
   so agents can lint and use GitHub issues/PRs for handoff. Ubuntu action:
   deploy `sway-displaylink` (prune rewrite) plus the comment-only directive
   touches in `disk.sh`/`netspeed.sh` so drift parity holds.
+- Audit 10: `2026-12-10`; added `.github/workflows/check.yml` — Arch
+  container (Sway >= 1.10 for `bindgesture`) running `SYNC_HOST=ci bash
+  sync.sh check`, ShellCheck, and both unit-test suites on push/PR. Steps
+  simulated locally with exit 0 and the YAML verified with python-yaml; the
+  first real CI run is unverified until someone with GitHub access looks
+  (installs `gh auth` on CachyOS are the user's to complete). Ubuntu action:
+  none beyond pulling once pushed. The workflow commit is currently
+  local-only: GitHub rejected the push because the stored PAT lacks the
+  `workflow` scope. Remedy on CachyOS: `gh auth login --scopes
+  workflow,repo`, `gh auth setup-git`, then `git push`.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal

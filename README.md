@@ -21,6 +21,8 @@ Deploy backs up each overwritten file under the printed private state directory 
 
 `check` also runs a live-drift comparison: it hashes this host's deployed files against the repository, lists any that differ or are missing live (root-only files are reported as UNVERIFIED, not drift), and prints the cross-host PENDING items from the Ubuntu ledger. Drift fails the check; deploy is not gated on it. Use `SYNC_HOST=cachyos|ubuntu` to override host detection from `/etc/os-release`.
 
+Pushes and pull requests are validated by GitHub Actions (`.github/workflows/check.yml`): an Arch container (the configs need Sway >= 1.10 for `bindgesture`) runs `SYNC_HOST=ci bash sync.sh check` — live-drift comparison skipped, as CI has no live host — plus ShellCheck over all `.sh` files and both unit-test suites. The workflow's first run has not been observed from this host (`gh` is installed but not authenticated); steps were simulated locally with exit 0.
+
 ## Agent coordination (CachyOS <-> Ubuntu ThinkPad)
 
 Agents run on both hosts and hand work to each other through the ledger at the top of `ubuntu-thinkpad/README.md`. No side channel is assumed; the repository is the whole conversation.
