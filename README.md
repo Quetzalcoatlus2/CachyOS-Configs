@@ -136,7 +136,9 @@ calendar script, because a Sway config reload does not restart it.
 
 The CachyOS tree ships `system/etc/NetworkManager/dispatcher.d/99-wifi-noscan.sh`. On a weak 5 GHz link NetworkManager's default `bgscan` (`simple:30:-70:86400`) scans every 30 s; each scan takes the radio off-channel long enough to underrun video buffers. The dispatcher clears wpa_supplicant's `bgscan` after association and reassociates once. It does not change channels or power save, and normal scans still run while disconnected or when NetworkManager explicitly requests one.
 
-The Waybar network module shows the active profile, access point, band, channel, signal level and link rate in its tooltip; the bar text keeps the profile name, signal percentage and live throughput. Signal and rates are padded to fixed width in `network-traffic.sh` and the module uses `min-length: 50` with no `max-length`, so the text can neither jitter in width nor truncate at 100% signal with large rates (the previous 47-char cap cut off the upload value).
+The Waybar network module shows the active profile, access point, band, channel, signal level and link rate in its tooltip; the bar text keeps the profile name, signal percentage and live throughput. Signal and rates are padded to fixed width in `network-traffic.sh` and the module uses `min-length: 50` with no `max-length`, so the text can neither jitter in width nor truncate at 100% signal with large rates (the previous 47-char cap cut off the upload value). The other right-cluster modules (battery, pulseaudio and microphone, backlight, cpu, memory, disk, temperature, idle inhibitor, notifications) likewise carry worst-case `min-length` values so a digit-count change in one module cannot shift its neighbours' tooltip anchors.
+
+`systemd-resolved` LLMNR is disabled by the tracked drop-in `system/etc/systemd/resolved.conf.d/llmnr-no.conf`: LLMNR is spoofable on untrusted LANs and UFW blocks its replies anyway, while mDNS (`.local`) stays enabled. Installing it needs sudo; until then `sync.sh check` reports the file MISSING-LIVE, by design.
 
 ## Terminal and editor shortcuts
 
@@ -168,4 +170,9 @@ clone cache (19 GB, `paru -Sc` cleans build files), Shelly's download cache
 paccache), and three downloaded videos in `~/Downloads` (118 GB total). Four
 stale `update-all.sh.bak.*`/`before-*` copies sit ignored (`.gitignore`) in
 the Waybar scripts directory in both the repo tree and live; delete when
-convenient. Nothing was deleted by the audit.
+convenient. Nothing was deleted by the audit. The `backup` branch holds
+automated snapshots of selected live configs (last snapshot 2026-12-08) and
+is reference-only, never merged into `main`. The io-scheduler udev warnings
+seen at the 2026-12-04 boot predate the TEST-guarded rule deployed on
+2026-12-06 (`adios` confirmed on the whole NVMe device); the next boot
+should be warning-free.

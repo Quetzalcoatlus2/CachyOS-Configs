@@ -31,6 +31,12 @@ record completion in a normal bullet.
   (no restart beyond Waybar picking up the script on its next module start).
   `sync.sh check` also compares executable modes now. The CachyOS
   network-module padding has its own equivalent here; nothing else to deploy.
+- Audit fixes 2: `2026-12-10`; both Waybar configs now carry worst-case
+  `min-length` on right-cluster modules so digit-count changes cannot shift
+  neighbours' tooltip anchors (Ubuntu action: deploy the updated config).
+  An LLMNR-off resolved drop-in is now tracked on both hosts; see the two
+  PENDING items below. CachyOS udev io-scheduler warnings from the
+  2026-12-04 boot predate the TEST-guarded rule and need no Ubuntu action.
 - Tooltip hover delay: the shared Waybar patch now requires a minimum
   continuous hover time before a tooltip may open, set by the top-level
   `tooltip-delay` (800 ms) in the tracked bar config. CachyOS installed and
@@ -153,6 +159,8 @@ record completion in a normal bullet.
   colorschemes/monokai-black.micro; do sudo install -D -o root -g root -m 0644
   "system/root/.config/micro/$f" "/root/.config/micro/$f"; done` (see the
   Micro section below). Not independently verified from the user account.
+- PENDING(ubuntu): deploy the LLMNR-off drop-in — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/resolved.conf.d/llmnr-no.conf /etc/systemd/resolved.conf.d/llmnr-no.conf && sudo systemctl restart systemd-resolved`; verify with `resolvectl llmnr` (Global: no). mDNS stays enabled. Added 2026-12-10.
+- PENDING(cachyos): deploy the LLMNR-off drop-in — `sudo install -D -o root -g root -m 0644 system/etc/systemd/resolved.conf.d/llmnr-no.conf /etc/systemd/resolved.conf.d/llmnr-no.conf && sudo systemctl restart systemd-resolved`; verify with `resolvectl llmnr` (Global: no). Until then, `sync.sh check` on CachyOS reports the file MISSING-LIVE by design. Added 2026-12-10.
 - Intentionally not deployed to Ubuntu: the personal CachyOS system tree,
   Paru/AUR and CachyOS firmware/bootloader policy, Fish, Shelly and OpenCode
   workflows, because those packages or host assumptions do not exist here.
