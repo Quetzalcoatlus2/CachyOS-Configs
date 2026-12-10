@@ -12,5 +12,5 @@
   "AutoConfirmCacheClean": false,
   "DisableCacheClean": false,
   "CollapsePkgbuildDiff": true,
-  "AurUrl": "https://aur.archlinux.org"
+  "AurUrl": "https://atoll.seafoam-labs.org"
 }
