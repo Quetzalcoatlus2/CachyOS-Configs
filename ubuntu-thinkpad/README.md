@@ -184,6 +184,14 @@ record completion in a normal bullet.
   timing is unchanged logic previously verified. Suspend/hibernate were
   deliberately not retested (would disrupt the live session). No Ubuntu
   deployment required by this pass.
+- PENDING(ubuntu, optional): document/track the private binaries the Sway
+  config execs but this README never explains — `~/.local/bin/mako` and
+  `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
+  ~/.local/bin/mako`; if batsignal is a script, copy it to
+  `ubuntu-thinkpad/.local/bin/batsignal` (keep +x) and commit, and record
+  mako's source/version here (or switch the exec to the system mako if
+  equivalent). If `~/.config/mako/config` exists and is customized, commit
+  it to `ubuntu-thinkpad/.config/mako/config` the same way. Added 2026-12-10.
 - Intentionally not deployed to Ubuntu: the personal CachyOS system tree,
   Paru/AUR and CachyOS firmware/bootloader policy, Fish, Shelly and OpenCode
   workflows, because those packages or host assumptions do not exist here.
