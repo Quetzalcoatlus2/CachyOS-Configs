@@ -16,7 +16,9 @@ jobs:
         run: pacman -Syu --noconfirm git sway foot zsh shellcheck
       - uses: actions/checkout@v4
       - name: Prepare runtime dir for sway --validate
-        run: mkdir -p /tmp/xdg-runtime && chmod 700 /tmp/xdg-runtime
+        run: |
+          mkdir -p /tmp/xdg-runtime && chmod 700 /tmp/xdg-runtime
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Repository validation (no live host)
         env:
           SYNC_HOST: ci
