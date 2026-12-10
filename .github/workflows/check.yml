@@ -13,7 +13,11 @@ jobs:
       # Install git before checkout; the configs also need Sway >= 1.10
       # (bindgesture), which the Arch container provides.
       - name: Install validation tools
-        run: pacman -Syu --noconfirm git sway foot zsh shellcheck diffutils python
+        run: |
+          pacman -Syu --noconfirm git sway foot zsh shellcheck diffutils python
+          # The sway binary's file capabilities make exec fail with EPERM in
+          # the container's bounding set; sway --validate needs no DRM caps.
+          setcap -r /usr/bin/sway || true
       - uses: actions/checkout@v4
       - name: Prepare runtime dir for sway --validate
         run: |
@@ -27,7 +31,7 @@ jobs:
           XDG_RUNTIME_DIR: /tmp/xdg-runtime
           # sway --validate needs a backend; headless works without a seat.
           WLR_BACKENDS: headless
-        run: bash -x sync.sh check
+        run: bash sync.sh check
       - name: ShellCheck
         run: shellcheck $(find . -name '*.sh' -not -path './.git/*')
       - name: Unit tests
