@@ -156,31 +156,37 @@ import hashlib, os, subprocess, sys
 from pathlib import Path
 root = Path(sys.argv[1]); host = sys.argv[2]; home = Path.home()
 def tracked(prefix):
-    out = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--', prefix], text=True)
-    return [line for line in out.splitlines() if line]
-pairs = []  # (repo-relative path, live path)
+    out = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--stage', '--', prefix], text=True)
+    result = []
+    for line in out.splitlines():
+        if not line:
+            continue
+        meta, rel = line.split('\t', 1)
+        result.append((meta.split()[0], rel))
+    return result
+pairs = []  # (repo-relative path, live path, git mode)
 if host == 'cachyos':
-    for rel in tracked('home/'):
+    for mode, rel in tracked('home/'):
         # Live-specific provider list; never collected or deployed (see below).
         if rel == 'home/.config/opencode/opencode.jsonc':
             continue
-        pairs.append((rel, home / rel[len('home/'):]))
-    for rel in tracked('system/'):
-        pairs.append((rel, Path('/' + rel[len('system/'):])))
+        pairs.append((rel, home / rel[len('home/'):], mode))
+    for mode, rel in tracked('system/'):
+        pairs.append((rel, Path('/' + rel[len('system/'):] ), mode))
 else:
-    for rel in tracked('ubuntu-thinkpad/'):
+    for mode, rel in tracked('ubuntu-thinkpad/'):
         rest = rel[len('ubuntu-thinkpad/'):]
         if rest.startswith(('.config/', '.local/')) or rest in ('.zshrc', '.p10k.zsh'):
-            pairs.append((rel, home / rest))
+            pairs.append((rel, home / rest, mode))
         elif rest.startswith('system/'):
             # Repo-only documentation and tests under system/ are not deployed.
             if rest == 'system/README.md' or rest.startswith('system/tests/'):
                 continue
-            pairs.append((rel, Path('/' + rest[len('system/'):])))
+            pairs.append((rel, Path('/' + rest[len('system/'):] ), mode))
 def digest(data):
     return hashlib.sha256(data).hexdigest()
-differs, missing, unverified, ok = [], [], [], 0
-for rel, live in pairs:
+differs, missing, unverified, mode_differs, ok = [], [], [], [], 0
+for rel, live, mode in pairs:
     try:
         repo_bytes = (root / rel).read_bytes()
     except OSError:
@@ -214,14 +220,18 @@ for rel, live in pairs:
         differs.append(rel)
     else:
         ok += 1
+    if (mode == '100755') != bool(os.stat(live).st_mode & 0o111):
+        mode_differs.append(rel)
 print(f"Live drift check ({host} host, {len(pairs)} deployed files): {ok} match live")
 for rel in differs:
     print(f"  DIFFERS {rel}")
 for rel in missing:
     print(f"  MISSING-LIVE {rel}")
+for rel in mode_differs:
+    print(f"  MODE-DIFFERS {rel}")
 for rel in unverified:
     print(f"  UNVERIFIED (root-only, needs sudo to compare) {rel}")
-sys.exit(1 if differs or missing else 0)
+sys.exit(1 if differs or missing or mode_differs else 0)
 PY
     fi
     pending="$(grep -E '^- PENDING\(' "$ROOT/ubuntu-thinkpad/README.md" || true)"

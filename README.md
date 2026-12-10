@@ -136,7 +136,7 @@ calendar script, because a Sway config reload does not restart it.
 
 The CachyOS tree ships `system/etc/NetworkManager/dispatcher.d/99-wifi-noscan.sh`. On a weak 5 GHz link NetworkManager's default `bgscan` (`simple:30:-70:86400`) scans every 30 s; each scan takes the radio off-channel long enough to underrun video buffers. The dispatcher clears wpa_supplicant's `bgscan` after association and reassociates once. It does not change channels or power save, and normal scans still run while disconnected or when NetworkManager explicitly requests one.
 
-The Waybar network module shows the active profile, access point, band, channel, signal level and link rate in its tooltip; the bar text keeps the profile name, signal percentage and live throughput.
+The Waybar network module shows the active profile, access point, band, channel, signal level and link rate in its tooltip; the bar text keeps the profile name, signal percentage and live throughput. Signal and rates are padded to fixed width in `network-traffic.sh` and the module uses `min-length: 50` with no `max-length`, so the text can neither jitter in width nor truncate at 100% signal with large rates (the previous 47-char cap cut off the upload value).
 
 ## Terminal and editor shortcuts
 
@@ -153,3 +153,19 @@ Micro uses the terminal clipboard (OSC 52) so copying works through `sudo`
 without exposing the user's clipboard socket to the root process. The tracked
 `system/root/.config/micro` files give `sudo micro` the same clipboard mode,
 bindings and colorscheme; `sync.sh deploy` installs them root-owned.
+
+## Audit notes (2026-12-10)
+
+A full both-hosts audit (live metrics, journal, scripts, tests, parity) found
+no failed units, no coredumps, no orphan packages, and all tracked tests
+passing (16 battery-sleep + 9 update tests). Boot is firmware/initrd-bound
+(userspace graphical target in 5.4 s) and the top-blame services are the
+background mirror/keyring refreshes, so no boot change is pending.
+
+Manual cleanups are left to the user, with sizes at audit time: the paru
+clone cache (19 GB, `paru -Sc` cleans build files), Shelly's download cache
+(4.8 GB), Brave's cache (1.8 GB), the pacman package cache (2.9 GB, capped by
+paccache), and three downloaded videos in `~/Downloads` (118 GB total). Four
+stale `update-all.sh.bak.*`/`before-*` copies sit ignored (`.gitignore`) in
+the Waybar scripts directory in both the repo tree and live; delete when
+convenient. Nothing was deleted by the audit.

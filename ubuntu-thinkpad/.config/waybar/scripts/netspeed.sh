@@ -81,7 +81,16 @@ while :; do
             net="🌐${addr:-$iface}"
         fi
         sigtxt=${sig:+$sig%}
-        text="$net🔻$dbar🔺$ubar"
+        # Fixed-width signal/rates keep the module width stable as values
+        # change digit counts; the tooltip keeps the unpadded strings.
+        sigpad=$sig
+        [ -n "$sig" ] && sigpad=$(printf '%3s' "$sig")
+        dbarp=$(printf '%8s' "$dbar")
+        ubarp=$(printf '%8s' "$ubar")
+        if [ -n "$ssid" ]; then
+            net="📶$ssid($sigpad%)"
+        fi
+        text="$net🔻$dbarp🔺$ubarp"
         if [ -n "$ssid" ]; then
             net_icon="📶"
         else

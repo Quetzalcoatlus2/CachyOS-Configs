@@ -169,8 +169,7 @@
   },
   "custom/network": {
     "align": 0,
-    "min-length": 47,
-    "max-length": 47,
+    "min-length": 50,
     "interval": 1,
     "exec": "$HOME/.config/waybar/scripts/network-traffic.sh",
     "return-type": "json",

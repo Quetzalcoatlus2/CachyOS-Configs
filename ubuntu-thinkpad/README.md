@@ -25,6 +25,12 @@ record completion in a normal bullet.
   reported drift, then work the `PENDING(ubuntu)` items when sudo or physical
   access is available. The CachyOS-only Shelly/qBittorrent refresh in
   `9009e2f` has no Ubuntu impact.
+- Audit fixes: `2026-12-10`; the Ubuntu tree now pads netspeed signal/rates
+  to fixed width in `netspeed.sh` and prunes DisplayLink crash captures to
+  the newest 10 in `sway-displaylink`. Ubuntu action: deploy those two files
+  (no restart beyond Waybar picking up the script on its next module start).
+  `sync.sh check` also compares executable modes now. The CachyOS
+  network-module padding has its own equivalent here; nothing else to deploy.
 - Tooltip hover delay: the shared Waybar patch now requires a minimum
   continuous hover time before a tooltip may open, set by the top-level
   `tooltip-delay` (800 ms) in the tracked bar config. CachyOS installed and
@@ -56,14 +62,16 @@ record completion in a normal bullet.
   `sudo systemctl restart chrony && sudo chronyc makestep`. Verify with
   `chronyc sources -v`, `chronyc tracking` and `timedatectl`. The managed
   main config may remove this include on a later corporate Ansible run.
+- PENDING(ubuntu, verify): after each corporate Ansible run, re-check Chrony — `chronyc sources` must still list the public fallback NTP source and `timedatectl` must show the clock synchronized; if Ansible dropped the `sourcedir` include, re-add it as described above. Added 2026-12-10.
 - Applied from the pull: stock Sway now uses the playback-aware media idle
   inhibitor; browser fullscreen alone no longer inhibits idle. The continuous
   calendar, 5-second audio-output poll, one-pass `focus-window.sh`, expanded
   battery-full check and the optimized audio/calendar implementations are live.
   The old live `clock.sh` was removed because `calendar-belgium.py` is now
   continuous.
-- User config on disk: all 59 tracked files under `ubuntu-thinkpad/.config` and
-  `ubuntu-thinkpad/.local` match their live `$HOME` counterparts.
+- User config on disk: all 61 tracked files under `ubuntu-thinkpad/.config` and
+  `ubuntu-thinkpad/.local` (plus `.zshrc`/`.p10k.zsh`) match their live
+  `$HOME` counterparts; `sync.sh check` now re-verifies this on every run.
 - Live daemons: Waybar, `swayidle`, `media-idle-inhibit.sh` and the
   `battery-full-notify.sh` worker are each running as single user processes.
   `swayidle` has logind support and still uses 3600/3900-second timeouts.
