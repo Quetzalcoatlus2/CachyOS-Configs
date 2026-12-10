@@ -146,6 +146,8 @@ The Waybar network module shows the active profile, access point, band, channel,
 
 `systemd-resolved` LLMNR is disabled by the tracked drop-in `system/etc/systemd/resolved.conf.d/llmnr-no.conf`: LLMNR is spoofable on untrusted LANs and UFW blocks its replies anyway, while mDNS (`.local`) stays enabled. On CachyOS it was installed 2026-12-10 via polkit (`resolvectl llmnr` now reports no); the Ubuntu copy is a ledger PENDING item for that host's agent.
 
+DNS uses opportunistic DNS-over-TLS (`system/etc/systemd/resolved.conf.d/dns-over-tls.conf`): queries to 1.1.1.1/9.9.9.9 are encrypted when port 853 is reachable (verified ESTAB to 1.1.1.1:853) and fall back to plaintext on networks that block it, e.g. captive portals. DNSSEC stays at the distro default (allow-downgrade): the home router intercepts DNS and breaks validation (`DNSSEC=no/unsupported` per link), so forcing it would break resolution. To revert either host: remove the drop-in and restart `systemd-resolved`.
+
 ## Terminal and editor shortcuts
 
 Foot maps Ctrl+C to NUL, which is the shell's set-mark key and Micro's copy key,
