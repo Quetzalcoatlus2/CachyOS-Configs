@@ -33,8 +33,8 @@
   "sway/workspaces": {
     "disable-scroll": false,
     "all-outputs": true,
-    "format": "{name} {windows}",
-    "format-window-separator": " ",
+    "format": "{name}{windows}",
+    "format-window-separator": "",
     "window-rewrite-default": "🪟",
     "window-rewrite": {
       "class<foot>": "",
@@ -74,10 +74,22 @@
       "class<org.gnome.Calculator>": "🔢",
       "class<org.gnome.DiskUtility>": "💽",
       "class<org.gnome.FileRoller>": "🗜️",
-      "title<.*Simulink.*>": "📈"
+      "title<.*Simulink.*>": "📈",
+      "class<code.*>": "💻",
+      "class<MATLAB.*> title<.*Simulink.*>": "📈"
     },
     "tooltip": true,
-    "tooltip-format": "Workspace Navigation:\n•Active Workspace: {name}\n•Scroll / Click: Switch between virtual workspaces"
+    "tooltip-format": "Workspace Navigation:\n•Active Workspace: {name}\n•Scroll / Click: Switch between virtual workspaces",
+    "format-icons": {
+      "1": "",
+      "2": "🌐",
+      "3": "",
+      "4": "📁",
+      "5": "🎵",
+      "urgent": "",
+      "focused": "",
+      "default": ""
+    }
   },
   "sway/mode": {
     "format": "{}",
