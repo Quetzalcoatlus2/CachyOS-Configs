@@ -23,13 +23,19 @@ unset WLR_RENDERER_ALLOW_SOFTWARE
 
 mkdir -p "$state" || exit 1
 if [ -x /usr/bin/gdb ] && [ -r "$HOME/.config/sway/crash-capture.gdb" ]; then
+	# shellcheck disable=SC2174 # parent $state was created above without -m; only this dir gets 0700
 	mkdir -p -m 0700 "$state/crash-captures" || exit 1
 	# Keep only the newest 10 captures; every session adds one log file.
-	count=0
-	for old in $(ls -t "$state"/crash-captures/*.log 2>/dev/null); do
-		count=$((count + 1))
-		[ "$count" -le 10 ] || rm -f -- "$old"
-	done
+	# Names embed timestamps, so glob (lexical) order is chronological.
+	set -- "$state"/crash-captures/*.log
+	if [ -f "$1" ] && [ "$#" -gt 10 ]; then
+		excess=$(( $# - 10 ))
+		for old in "$@"; do
+			[ "$excess" -gt 0 ] || break
+			rm -f -- "$old"
+			excess=$((excess - 1))
+		done
+	fi
 	capture=$(mktemp "$state/crash-captures/session-$(date +%Y%m%d-%H%M%S)-XXXXXX.log") || exit 1
 	printf '\nSway session %s: debugger capture %s\n' "$(date --iso-8601=seconds)" "$capture" >>"$state/session.log"
 	exec env -u LD_LIBRARY_PATH /usr/bin/gdb -q -nx -nh -batch \

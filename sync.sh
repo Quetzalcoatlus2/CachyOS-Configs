@@ -113,7 +113,7 @@ for base in ('home','system','ubuntu-thinkpad'):
         if 'python' in data.split('\n',1)[0]: ast.parse(data,filename=str(path))
 PY
     sway_version="$(sway --version 2>&1)"
-    if printf '%s\n' "$sway_version" | grep -q 'swayfx'; then
+    if grep -q 'swayfx' <<<"$sway_version"; then
         sway --validate -c "$ROOT/home/.config/sway/config"
     else
         echo "Skipping CachyOS SwayFX config: sway is not SwayFX" >&2
@@ -314,6 +314,7 @@ for i in "${!paths[@]}"; do
     elif [[ $command == collect && $rel == system/* ]]; then
         mkdir -p -- "$(dirname -- "$dst")"
         temp="$(mktemp "$(dirname -- "$dst")/.collect-XXXXXXXX")"
+        # shellcheck disable=SC2024 # $temp is a user-owned mktemp file; sudo only reads the source
         if ! sudo cat -- "$src" > "$temp"; then rm -f -- "$temp"; exit 1; fi
         chmod "${modes[$i]}" "$temp"; mv -- "$temp" "$dst"
     else install -D -m "${modes[$i]}" -- "$src" "$dst"; fi

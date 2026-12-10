@@ -40,6 +40,7 @@ parent=$PPID
 while :; do
     # Stop when the waybar that started us is gone, so reloads don't leave loops behind.
     read -r stat < "/proc/$$/stat"
+    # shellcheck disable=SC2086 # intentional splitting of /proc/stat fields
     set -- ${stat##*) }
     [ "$2" = "$parent" ] || exit 0
     iface=$(ip -o route show default 2>/dev/null | awk '{print $5; exit}')

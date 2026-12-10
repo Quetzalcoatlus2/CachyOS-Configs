@@ -207,8 +207,20 @@ record completion in a normal bullet.
   agent session's memory pressure (needed 1,041,413 pages, available
   1,008,134; swapfile 12G and resume offset verified correct). Retest from a
   clean session expected to pass; if lid-close suspend-then-hibernate is
-  used under similar load it will wake back instead of hibernating. No
+  used under similar load it will wake back instead of hibernating. A third
+  hibernate attempt failed at the same freezer artifact; both hibernate
+  blockers are test-session artifacts with numbers recorded above. No
   Ubuntu action; Ubuntu suspend-then-hibernate was not live-tested from here.
+- Audit 9: `2026-12-10`; shellcheck over all 37 tracked shell scripts found
+  16 findings, all triaged: one redundant case pattern removed and one
+  misleading variable renamed in `update-all.sh` (both branches
+  harness-tested), one pipefail grep race fixed in `sync.sh`, intentional
+  patterns annotated with directives, and the displaylink prune loop
+  rewritten with globs (tested). Final result: shellcheck clean. `shellcheck`
+  and `gh` were installed on CachyOS via polkit (`gh` auth left to the user)
+  so agents can lint and use GitHub issues/PRs for handoff. Ubuntu action:
+  deploy `sway-displaylink` (prune rewrite) plus the comment-only directive
+  touches in `disk.sh`/`netspeed.sh` so drift parity holds.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
