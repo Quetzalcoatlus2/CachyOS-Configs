@@ -13,7 +13,7 @@ jobs:
       # Install git before checkout; the configs also need Sway >= 1.10
       # (bindgesture), which the Arch container provides.
       - name: Install validation tools
-        run: pacman -Syu --noconfirm git sway foot zsh shellcheck
+        run: pacman -Syu --noconfirm git sway foot zsh shellcheck diffutils python
       - uses: actions/checkout@v4
       - name: Prepare runtime dir for sway --validate
         run: |
