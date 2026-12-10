@@ -327,7 +327,6 @@ window#waybar label,
     margin-bottom: 0;
     min-height: 0;
     font-style: normal;
-    font-feature-settings: "tnum";
 }
 
 /* Active workspace: placed after the reset group so it is not overridden by the transparent reset rules. */

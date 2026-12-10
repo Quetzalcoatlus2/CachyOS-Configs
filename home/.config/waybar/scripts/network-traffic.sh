@@ -133,10 +133,6 @@ printf "%s %s %s %s\n" "$iface" "$now_cs" "$rx_bytes" "$tx_bytes" > "$STATE_FILE
 
 down_str=$(format_rate "$down_rate")
 up_str=$(format_rate "$up_rate")
-# Fixed-width fields keep the module width (and tooltip anchor) stable as
-# values change digit counts; the tooltip keeps the unpadded strings.
-down_pad=$(printf '%8s' "$down_str")
-up_pad=$(printf '%8s' "$up_str")
 
 if [[ -d "/sys/class/net/$iface/wireless" ]]; then
     signal=0
@@ -157,10 +153,10 @@ if [[ -d "/sys/class/net/$iface/wireless" ]]; then
             break
         fi
     done < /proc/net/wireless
-    text="📶${ssid}($(printf '%3s' "$signal")%)🔻${down_pad}🔺${up_pad}"
+    text="📶${ssid}(${signal}%)🔻${down_str}🔺${up_str}"
     net_icon="📶"
 else
-    text="🌐${ip_addr}/${cidr}🔻${down_pad}🔺${up_pad}"
+    text="🌐${ip_addr}/${cidr}🔻${down_str}🔺${up_str}"
     net_icon="🌐"
 fi
 

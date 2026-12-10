@@ -125,7 +125,6 @@
     "escape": true
   },
   "temperature": {
-    "min-length": 7,
     "hwmon-path-abs": "/sys/devices/pci0000:00/0000:00:18.3/hwmon",
     "input-filename": "temp1_input",
     "interval": 2,
@@ -136,7 +135,6 @@
     "tooltip-format": "🌡️ Thermal Monitoring:\n•Current Temperature: {temperatureC}°C ({temperatureF}°F)\n•Critical Threshold: 85°C"
   },
   "cpu": {
-    "min-length": 5,
     "interval": 2,
     "format": "⚡{usage}%",
     "states": {
@@ -148,7 +146,6 @@
     "on-click": "foot -e btop"
   },
   "memory": {
-    "min-length": 5,
     "interval": 2,
     "format": "🧠{percentage}%",
     "states": {
@@ -160,7 +157,6 @@
     "on-click": "foot -e btop"
   },
   "disk": {
-    "min-length": 5,
     "interval": 30,
     "format": "💾{percentage_used}%",
     "paths": ["/"],
@@ -173,7 +169,8 @@
   },
   "custom/network": {
     "align": 0,
-    "min-length": 50,
+    "min-length": 47,
+    "max-length": 47,
     "interval": 1,
     "exec": "$HOME/.config/waybar/scripts/network-traffic.sh",
     "return-type": "json",
@@ -188,7 +185,6 @@
     "on-click": "GTK_THEME=Adwaita:dark pavucontrol"
   },
   "pulseaudio": {
-    "min-length": 5,
     "max-volume": 100,
     "format": "{icon}{volume}%",
     "format-muted": "🔇{volume}%",
@@ -210,7 +206,6 @@
     "reverse-mouse-scrolling": true
   },
   "pulseaudio#microphone": {
-    "min-length": 7,
     "format": "{format_source}",
     "format-source": "🎙️{volume}%",
     "format-source-muted": "🎙️Muted",
@@ -223,7 +218,6 @@
     "reverse-mouse-scrolling": true
   },
   "backlight": {
-    "min-length": 5,
     "format": "🔆{percent}%",
     "tooltip": true,
     "tooltip-format": "🔆 Display Luminance:\n•Brightness Level: {percent}%\n\nControls:\n•Scroll Up: Decrease brightness by 2%\n•Scroll Down: Increase brightness by 2%",
@@ -233,7 +227,6 @@
     "reverse-mouse-scrolling": true
   },
   "battery": {
-    "min-length": 18,
     "interval": 10,
     "states": {
       "warning": 25,
@@ -261,7 +254,6 @@
     "tooltip": true
   },
   "idle_inhibitor": {
-    "min-length": 4,
     "format": "{icon}",
     "format-icons": {
       "activated": "☕ON",
@@ -282,7 +274,6 @@
     "spacing": 0
   },
   "custom/notifications": {
-    "min-length": 4,
     "format": "🔔{text}",
     "exec": "(makoctl list -j 2>/dev/null || makoctl list 2>/dev/null) | jq -Rsc 'try (fromjson | if type==\"array\" then length elif type==\"object\" then (.data[0] | length) else 0 end) catch ([splits(\"\\n\") | select(startswith(\"Notification \"))] | length) | . as $n | {text: ($n | tostring), class: (if $n == 0 then \"notif-0\" elif $n >= 8 then \"notif-8\" else \"notif-\\($n)\" end)}'",
     "return-type": "json",

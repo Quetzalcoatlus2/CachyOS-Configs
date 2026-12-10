@@ -110,7 +110,6 @@
     "on-scroll-down": "playerctl previous"
   },
   "custom/notifications": {
-    "min-length": 4,
     "format": "🔔{text}",
     "exec": "($HOME/.local/bin/makoctl list -j 2>/dev/null || $HOME/.local/bin/makoctl list 2>/dev/null) | jq -Rsc '(try fromjson catch null) as $j | (if ($j | type) == \"array\" then ($j | length) elif ($j | type) == \"object\" then ($j.data[0] | length) else ([splits(\"\\n\") | select(startswith(\"Notification \"))] | length) end) as $n | {text: ($n | tostring), class: (if $n == 0 then \"notif-0\" elif $n >= 8 then \"notif-8\" else \"notif-\\($n)\" end)}'",
     "return-type": "json",
@@ -135,7 +134,6 @@
     "on-click": "foot -T 'System Update' bash \"$HOME/.config/waybar/scripts/update-all.sh\""
   },
   "temperature": {
-    "min-length": 7,
     "interval": 2,
     "warning-threshold": 110,
     "critical-threshold": 120,
@@ -146,7 +144,6 @@
     "thermal-zone": 11
   },
   "cpu": {
-    "min-length": 5,
     "interval": 2,
     "format": "⚡{usage}%",
     "states": {
@@ -158,7 +155,6 @@
     "on-click": "foot -e btop"
   },
   "custom/memory": {
-    "min-length": 5,
     "exec": "$HOME/.config/waybar/scripts/memory.sh",
     "interval": 2,
     "return-type": "json",
@@ -166,7 +162,6 @@
     "on-click": "foot -e btop"
   },
   "custom/disk": {
-    "min-length": 5,
     "exec": "$HOME/.config/waybar/scripts/disk.sh",
     "interval": 30,
     "return-type": "json",
@@ -180,7 +175,6 @@
     "on-click": "foot $HOME/.local/bin/nmtui"
   },
   "pulseaudio": {
-    "min-length": 7,
     "format": "{icon}{volume}%",
     "max-volume": 100,
     "format-muted": "🔇 Muted",
@@ -197,7 +191,6 @@
     "reverse-mouse-scrolling": true
   },
   "pulseaudio#microphone": {
-    "min-length": 7,
     "format": "{format_source}",
     "format-source": "🎙️{volume}%",
     "format-source-muted": "🎙️Muted",
@@ -217,7 +210,6 @@
     "on-click": "GTK_THEME=Adwaita:dark pavucontrol"
   },
   "backlight": {
-    "min-length": 5,
     "format": "🔆{percent}%",
     "tooltip": true,
     "tooltip-format": "🔆 Display Luminance:\n•Brightness Level: {percent}%\n•Driver: default backlight\n\nControls:\n•Scroll Up: Increase brightness by 2%\n•Scroll Down: Decrease brightness by 2% (stops at 1%; a new scroll after a pause blacks the screen; scroll up restores)",
@@ -227,7 +219,6 @@
     "reverse-mouse-scrolling": true
   },
   "battery": {
-    "min-length": 15,
     "interval": 10,
     "states": {
       "warning": 25,
@@ -253,7 +244,6 @@
     "tooltip": true
   },
   "idle_inhibitor": {
-    "min-length": 4,
     "format": "{icon}",
     "format-icons": {
       "activated": "☕ON",
