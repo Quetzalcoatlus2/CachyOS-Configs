@@ -1,0 +1,27 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux/archlinux:latest
+    steps:
+      # Install git before checkout; the configs also need Sway >= 1.10
+      # (bindgesture), which the Arch container provides.
+      - name: Install validation tools
+        run: pacman -Syu --noconfirm git sway foot zsh shellcheck
+      - uses: actions/checkout@v4
+      - name: Repository validation (no live host)
+        env:
+          SYNC_HOST: ci
+        run: bash sync.sh check
+      - name: ShellCheck
+        run: shellcheck $(find . -name '*.sh' -not -path './.git/*')
+      - name: Unit tests
+        run: |
+          python3 -m unittest discover -s ubuntu-thinkpad/system/tests
+          python3 -m unittest discover -s ubuntu-thinkpad/tests
