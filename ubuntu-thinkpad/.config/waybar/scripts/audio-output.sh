@@ -43,7 +43,6 @@ case "${active_port,,} ${description,,}" in
   *phone*) device_icon="📞" ;;
   *portable*) device_icon="📱" ;;
   *car*) device_icon="🚗" ;;
-  *speaker*) device_icon="" ;;
   *) device_icon="" ;;
 esac
 

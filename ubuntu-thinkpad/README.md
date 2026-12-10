@@ -290,6 +290,15 @@ record completion in a normal bullet.
   fields (AP MAC, link rate, gateway), widgets escape flag, corrected
   backlight scroll-direction tooltip, and the empty default audio icon.
   Ubuntu action: deploy the Waybar config and `audio-output.sh`/`netspeed.sh`.
+- Audit 16 (parity sweep 2): `2026-12-10`; bindsym action diff and Waybar
+  module-definition diff reviewed. Real gaps closed: `sway/workspaces` is
+  now identical on both hosts (compact `"{name}{windows}"` format, merged
+  40-rule window-rewrite union, Ubuntu's `format-icons` ported to CachyOS —
+  screenshot-verified), Ubuntu pulseaudio gained the fourth volume icon,
+  and `audio-output.sh` is now byte-identical across hosts. Remaining diffs
+  are host-justified (microphone/sink toggle tools, makoctl paths, sensor
+  thresholds/paths, screenshot editor app, volume key tooling — all
+  behaviorally equivalent). Ubuntu action: deploy the Waybar config.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal

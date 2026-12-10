@@ -35,16 +35,19 @@
     "format-window-separator": "",
     "window-rewrite-default": "🪟",
     "window-rewrite": {
-      "class<foot>": "\uf120",
+      "class<foot>": "",
+      "class<(Gnome-terminal|com.gexperts.Tilix)>": "",
+      "title<OpenCode>": "🤖",
       "class<brave-browser.*>": "🦁",
+      "class<com.microsoft.VSCode>": "💻",
       "class<code-insiders>": "💻",
-      "class<code.*>": "💻",
+      "class<com.microsoft.VSCodeInsiders>": "💻",
+      "class<code-oss.*>": "💻",
       "class<thunar>": "📁",
       "class<org.gnome.Nautilus>": "📁",
       "class<pavucontrol>": "🎛️",
       "class<spotify>": "🎵",
       "class<microsoft-edge>": "🌐",
-      "class<com.microsoft.VSCode>": "💻",
       "class<teams-for-linux.*>": "💬",
       "class<MATLABWindow>": "🧮",
       "class<firefox.*>": "🦊",
@@ -69,7 +72,8 @@
       "class<org.gnome.Calculator>": "🔢",
       "class<org.gnome.DiskUtility>": "💽",
       "class<org.gnome.FileRoller>": "🗜️",
-      "class<(Gnome-terminal|com.gexperts.Tilix)>": "\uf120",
+      "title<.*Simulink.*>": "📈",
+      "class<code.*>": "💻",
       "class<MATLAB.*> title<.*Simulink.*>": "📈"
     },
     "tooltip": true,
@@ -180,7 +184,7 @@
     "max-volume": 100,
     "format-muted": "🔇{volume}%",
     "format-icons": {
-      "default": ["🔈", "🔉", "🔊"]
+      "default": ["🔈", "🔉", "🔊", "📢"]
     },
     "tooltip": true,
     "tooltip-format": "{icon} Audio Output (PipeWire Sinks):\n•Target Device: {desc}\n•Master Volume: {volume}%\n\nControls:\n•Left-Click: Open pavucontrol mixer\n•Right-Click: Toggle master mute\n•Scroll Up/Down: Adjust volume by 2%",
