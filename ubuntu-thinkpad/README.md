@@ -174,6 +174,16 @@ record completion in a normal bullet.
   `human()` in `netspeed.sh` (output verified identical on 13 test values).
   CachyOS freed 49 GB to 68 GB by deleting the paru clone cache and Shelly's
   nightly download cache; nothing Ubuntu-side to clean here.
+- Audit 5: `2026-12-10`; remaining scripts reviewed without defects
+  (clipboard-history, move-container-workspace, battery-full-notify,
+  backup-dotfiles — its snapshot targets exclude secret-bearing dirs).
+  CachyOS live sway binary is swayfx-git (do not remove swayfx-git/
+  scenefx-git/wlroots0.19; they are the running compositor stack, unlike
+  Ubuntu's stock-Sway crash avoidance). The media-inhibitor hold was
+  verified live under Brave playback with the new 5-second poll; release
+  timing is unchanged logic previously verified. Suspend/hibernate were
+  deliberately not retested (would disrupt the live session). No Ubuntu
+  deployment required by this pass.
 - Intentionally not deployed to Ubuntu: the personal CachyOS system tree,
   Paru/AUR and CachyOS firmware/bootloader policy, Fish, Shelly and OpenCode
   workflows, because those packages or host assumptions do not exist here.
