@@ -45,26 +45,38 @@ while :; do
     [ "$2" = "$parent" ] || exit 0
     iface=$(ip -o route show default 2>/dev/null | awk '{print $5; exit}')
     if [ -n "$iface" ] && [ -r "/sys/class/net/$iface/statistics/rx_bytes" ]; then
-        # Wi-Fi name, signal and band refresh every 5 s from the cached AP list (no forced rescan).
+        # Wi-Fi name, signal and band refresh every 5 s. One `iw link` call
+        # (nl80211) replaces the nmcli scan-list query; nmcli stays as
+        # fallback when iw is unavailable or yields no SSID.
         if [ $((tick % 5)) -eq 0 ]; then
-            wifi=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null | awk -F: '$1 == "yes" { print $2 "|" $3; exit }')
-            # Escape quotes and backslashes instead of deleting them from the name.
-            ssid=$(printf '%s' "${wifi%|*}" | sed 's/\\/\\\\/g; s/"/\\"/g')
-            sig=${wifi##*|}
+            ssid_raw=""
+            sig=""
             band=""
             chan=""
+            freq=""
             if command -v iw >/dev/null 2>&1; then
+                link=$(iw dev "$iface" link 2>/dev/null)
+                ssid_raw=$(printf '%s\n' "$link" | sed -n 's/^\tSSID: //p' | head -n 1)
+                sig=$(printf '%s\n' "$link" | awk '/signal:/ {s=int(($2 + 100) * 2); if (s < 0) s = 0; if (s > 100) s = 100; print s; exit}')
+                freq=$(printf '%s\n' "$link" | awk '/freq:/ {f = $2; sub(/\..*/, "", f); print f; exit}')
                 info=$(iw dev "$iface" info 2>/dev/null)
                 chan=$(printf '%s\n' "$info" | awk '/channel/ {print $2; exit}')
-                freq=$(printf '%s\n' "$info" | awk '/channel/ {f=$3; gsub(/[()]/,"",f); print f; exit}')
-                if [ -n "$freq" ]; then
-                    if [ "$freq" -ge 5925 ]; then
-                        band="6 GHz"
-                    elif [ "$freq" -ge 5000 ]; then
-                        band="5 GHz"
-                    elif [ "$freq" -ge 2400 ]; then
-                        band="2.4 GHz"
-                    fi
+            fi
+            if [ -z "$ssid_raw" ]; then
+                wifi=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null | awk -F: '$1 == "yes" { print $2 "|" $3; exit }')
+                ssid_raw=${wifi%|*}
+                sig=${wifi##*|}
+                freq=""
+            fi
+            # Escape quotes and backslashes instead of deleting them from the name.
+            ssid=$(printf '%s' "$ssid_raw" | sed 's/\\/\\\\/g; s/"/\\"/g')
+            if [ -n "$freq" ]; then
+                if [ "$freq" -ge 5925 ]; then
+                    band="6 GHz"
+                elif [ "$freq" -ge 5000 ]; then
+                    band="5 GHz"
+                elif [ "$freq" -ge 2400 ]; then
+                    band="2.4 GHz"
                 fi
             fi
         fi

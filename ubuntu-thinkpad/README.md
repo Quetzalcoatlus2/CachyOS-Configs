@@ -251,6 +251,12 @@ record completion in a normal bullet.
   malformed event lines instead of dying (harness-tested), and sync.sh now
   refuses deploy/collect/setup-timers on the Ubuntu host. Ubuntu action:
   deploy media-idle-inhibit.sh, audio-output.sh, simulink-tile-fix.py.
+- Audit 12: `2026-12-10`; pyflakes over all tracked Python found one unused
+  import (removed; plan harness re-verified) and the CI workflow now runs a
+  Pyflakes step. `netspeed.sh` no longer shells out to `nmcli` every 5 s:
+  SSID/signal/band come from one `iw link` call (signal via the same
+  dBm-to-percent formula as CachyOS), with the nmcli query kept as fallback
+  when iw yields nothing. Ubuntu action: deploy `netspeed.sh`.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal

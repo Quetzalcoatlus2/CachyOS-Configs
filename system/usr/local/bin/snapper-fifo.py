@@ -5,7 +5,6 @@ import csv
 import fcntl
 import io
 import os
-from pathlib import Path
 import subprocess
 import sys
 

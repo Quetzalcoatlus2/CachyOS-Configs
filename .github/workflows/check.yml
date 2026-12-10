@@ -14,7 +14,7 @@ jobs:
       # (bindgesture), which the Arch container provides.
       - name: Install validation tools
         run: |
-          pacman -Syu --noconfirm git sway foot zsh shellcheck diffutils python
+          pacman -Syu --noconfirm git sway foot zsh shellcheck diffutils python python-pyflakes
           # The sway binary's file capabilities make exec fail with EPERM in
           # the container's bounding set; sway --validate needs no DRM caps.
           setcap -r /usr/bin/sway || true
@@ -34,6 +34,8 @@ jobs:
         run: bash sync.sh check
       - name: ShellCheck
         run: shellcheck $(find . -name '*.sh' -not -path './.git/*')
+      - name: Pyflakes
+        run: pyflakes home/.config/waybar/scripts/calendar-belgium.py ubuntu-thinkpad/.config/waybar/scripts/calendar-belgium.py system/usr/local/bin/snapper-fifo.py system/usr/local/bin/pacman-filtered ubuntu-thinkpad/.config/sway/scripts/simulink-tile-fix.py ubuntu-thinkpad/system/usr/local/libexec/battery-suspend-then-hibernate.py ubuntu-thinkpad/system/tests/test_battery_sleep.py ubuntu-thinkpad/tests/test_updates.py
       - name: Unit tests
         run: |
           python3 -m unittest discover -s ubuntu-thinkpad/system/tests
