@@ -74,7 +74,6 @@
       "class<org.gnome.Calculator>": "🔢",
       "class<org.gnome.DiskUtility>": "💽",
       "class<org.gnome.FileRoller>": "🗜️",
-      "title<.*Simulink.*>": "📈",
       "class<code.*>": "💻",
       "class<MATLAB.*> title<.*Simulink.*>": "📈"
     },
@@ -183,7 +182,6 @@
     "align": 0,
     "min-length": 47,
     "max-length": 47,
-    "interval": 1,
     "exec": "$HOME/.config/waybar/scripts/network-traffic.sh",
     "return-type": "json",
     "tooltip": true,
