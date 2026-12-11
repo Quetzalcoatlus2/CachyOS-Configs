@@ -377,6 +377,16 @@ record completion in a normal bullet.
   windows. Reproduced and verified with a harness built from Waybar's own
   RegexCollection (VSCode→💻, Thunar→📁 with simulink titles; MATLAB
   Simulink→📈). Ubuntu action: deploy the Waybar config (one-line removal).
+- PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
+  configs. (1) If `swappy` is available (`sudo apt install swappy`), align
+  `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with
+  `bindsym $mod+Print exec sh -c 'pkill -x swappy; region=$(slurp) && [ -n "$region" ] && grim -g "$region" - | swappy -f -'`
+  and deploy; if swappy is not in the 22.04 repos, leave the pinta bind and
+  note it here. Install swappy *before* deploying that bind change.
+  (2) Commit the live pavucontrol/OBS state if customized: `cp
+  ~/.config/pavucontrol.ini ubuntu-thinkpad/.config/pavucontrol.ini` and
+  `cp -r ~/.config/obs-studio ubuntu-thinkpad/.config/` (CachyOS tracks
+  both); they are currently drift blind spots. Added 2026-12-10.
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
