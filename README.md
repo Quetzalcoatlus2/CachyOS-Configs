@@ -213,7 +213,11 @@ have no hardware path on this APU and fall back to CPU); interactive zsh
 takes ~1.3 s to full init (`cachyos-config.zsh` ~0.7 s, fastfetch ~0.4 s)
 but the prompt is instant via Powerlevel10k's cached instant prompt; the
 `bind` package stays because it provides `dig` (its DNS server unit is
-disabled and unused).
+disabled and unused). Recurring amdgpu register-write timeouts (reg
+28b4/1a6f4, ~40/day clustered around wlan reconnects) appear to be PCIe
+power-management chatter between GPU and Wi-Fi; no hangs or display errors
+accompany them and the journal cap bounds their cost, so ASPM is left
+enabled rather than disabling it blindly.
 The `ly` login manager runs its stock example config (verified identical to
 the packaged example), so it is intentionally untracked. A journald size cap
 (`system/etc/systemd/journald.conf.d/50-size-cap.conf`, 256M/64M) is tracked
