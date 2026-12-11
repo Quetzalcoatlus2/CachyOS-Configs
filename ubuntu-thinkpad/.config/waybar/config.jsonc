@@ -72,7 +72,6 @@
       "class<org.gnome.Calculator>": "🔢",
       "class<org.gnome.DiskUtility>": "💽",
       "class<org.gnome.FileRoller>": "🗜️",
-      "title<.*Simulink.*>": "📈",
       "class<code.*>": "💻",
       "class<MATLAB.*> title<.*Simulink.*>": "📈"
     },

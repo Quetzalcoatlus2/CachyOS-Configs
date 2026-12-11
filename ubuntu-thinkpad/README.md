@@ -343,6 +343,14 @@ record completion in a normal bullet.
   are host-justified (microphone/sink toggle tools, makoctl paths, sensor
   thresholds/paths, screenshot editor app, volume key tooling — all
   behaviorally equivalent). Ubuntu action: deploy the Waybar config.
+- Workspace icon bugfix: `2026-12-10`; the merged rewrite map imported
+  CachyOS's standalone `title<.*Simulink.*>` rule, which (title rules
+  outrank class rules) turned every VSCode/Thunar/terminal window with
+  "simulink" in its title into 📈. Removed from both configs; the combined
+  `class<MATLAB.*> title<.*Simulink.*>` rule still icons real Simulink
+  windows. Reproduced and verified with a harness built from Waybar's own
+  RegexCollection (VSCode→💻, Thunar→📁 with simulink titles; MATLAB
+  Simulink→📈). Ubuntu action: deploy the Waybar config (one-line removal).
 - PENDING(ubuntu, optional): document/track the private binaries the Sway
   config execs but this README never explains — `~/.local/bin/mako` and
   `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
