@@ -29,6 +29,7 @@ tip="📦 System Package Synchronization:
 •Available Updates: $n packages pending
 •Frequency: Checked hourly using local APT indexes
 •Last checked: $(date '+%Y-%m-%d %H:%M')
+•Last checked: $(date '+%Y-%m-%d %H:%M')
 
 Action: Click to refresh indexes, review and install Ubuntu updates.
 Private source builds, Snap and Flatpak are not updated by this widget."

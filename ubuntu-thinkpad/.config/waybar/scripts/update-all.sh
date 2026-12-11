@@ -37,10 +37,27 @@ CONFFILE_STATUS="not run"
 SERVICE_STATUS="not run"
 REBOOT_STATUS="unknown"
 
-section() { printf '\n== %s ==\n' "$*"; }
-info() { printf '%s\n' "$*"; }
-ok() { printf 'OK: %s\n' "$*"; }
-warn() { printf 'WARN: %s\n' "$*" >&2; }
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+    BOLD=$'\e[1m'
+    DIM=$'\e[2m'
+    RED=$'\e[31m'
+    GREEN=$'\e[32m'
+    YELLOW=$'\e[33m'
+    BLUE=$'\e[34m'
+    CYAN=$'\e[36m'
+    RESET=$'\e[0m'
+else
+    BOLD='' DIM='' RED='' GREEN='' YELLOW='' BLUE='' CYAN='' RESET=''
+fi
+
+section() {
+    printf '\n%s\n' "${BOLD}${BLUE}== $* ==${RESET}"
+    printf '%s\n' "${DIM}────────────────────────────────────────────────────────────${RESET}"
+}
+info() { printf '%s\n' "${CYAN}•${RESET} $*"; }
+ok()   { printf '%s\n' "${GREEN}✓${RESET} $*"; }
+warn() { printf '%s\n' "${YELLOW}!${RESET} $*" >&2; }
+err()  { printf '%s\n' "${RED}✗${RESET} $*" >&2; }
 
 finish() {
     local rc=$?
@@ -65,6 +82,22 @@ trap finish EXIT
 
 WORKDIR=$(mktemp -d "${TMPDIR:-/tmp}/ubuntu-update-all.XXXXXX") || exit 1
 
+# One workflow at a time (mirrors the CachyOS lock): a second click on the
+# widget while an update is running must not start a competing APT run.
+if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
+    LOCK_FILE="$XDG_RUNTIME_DIR/waybar-update-all-$(id -u).lock"
+else
+    LOCK_FILE="/tmp/waybar-update-all-$(id -u).lock"
+fi
+if ! exec 9>"$LOCK_FILE"; then
+    err "Cannot create workflow lock: $LOCK_FILE"
+    exit 1
+fi
+if ! flock -n 9; then
+    err "Another update workflow is already running."
+    exit 1
+fi
+
 ask_yes_no() {
     # Non-interactive stdin (tests, pipes) always answers No.
     [[ -t 0 ]] || return 1
@@ -77,22 +110,64 @@ ask_yes_no() {
     esac
 }
 
-# Simulation-based counts, mirroring collect_counts() on CachyOS. Sets
-# C_TOTAL/C_SECURITY from `apt-get -s upgrade` output in $WORKDIR/sim.out.
-collect_counts() {
-    local out=$1 rc message
+# Simulation-based counts, mirroring collect_counts() on CachyOS. The
+# simulation itself is split out so the initial run can overlap the banner.
+run_simulation() {
+    apt-get -s --with-new-pkgs upgrade >"$1" 2>"$1.err"
+}
+
+count_simulation() {
+    local out=$1 rc=$2 message
     SIM_OUT=$out
     C_TOTAL=0
     C_SECURITY=0
-    if apt-get -s --with-new-pkgs upgrade >"$out" 2>"$out.err"; then
+    if (( rc == 0 )); then
         C_TOTAL=$(grep -c '^Inst ' "$out" || true)
         C_SECURITY=$(grep -c -- '-security' "$out" || true)
     else
-        rc=$?
         message=$(head -n 1 "$out.err" 2>/dev/null)
         warn "APT simulation unavailable (exit $rc)${message:+: $message}; counts shown as 0."
         ERRORS+=("APT simulation failed (exit $rc)${message:+: $message}")
     fi
+}
+
+collect_counts() {
+    run_simulation "$1"
+    count_simulation "$1" $?
+}
+
+check_other_updaters() {
+    local found=0 name line
+    if command -v fuser >/dev/null 2>&1 && fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; then
+        err "DPKG database lock is held: /var/lib/dpkg/lock-frontend"
+        found=1
+    fi
+    for name in apt-get apt dpkg unattended-upgrade aptitude synaptic packagekitd; do
+        while IFS= read -r line; do
+            [[ -n $line ]] || continue
+            err "Another updater is running: $line"
+            found=1
+        done < <(pgrep -a -x "$name" 2>/dev/null || true)
+    done
+    (( found == 0 ))
+}
+
+auth_sudo() {
+    info "Administrative privileges are required for the upgrade and maintenance steps."
+    sudo -v || { err "sudo authentication failed."; return 1; }
+}
+
+show_banner() {
+    [[ ${UPDATE_ALL_NO_BANNER:-0} != 1 && -t 1 ]] || return 0
+    local fastfetch_path
+    fastfetch_path=$(command -v fastfetch 2>/dev/null) || return 0
+    # Mirror ~/.zshrc: keep zsh alive so fastfetch reports zsh as the shell.
+    if command -v zsh >/dev/null 2>&1; then
+        zsh -f -c 'FORCE_COLOR=1 "$1" 2>/dev/null; :' _ "$fastfetch_path" || true
+    else
+        FORCE_COLOR=1 "$fastfetch_path" 2>/dev/null || true
+    fi
+    printf '\n'
 }
 
 print_counts() {
@@ -101,6 +176,10 @@ print_counts() {
     if (( C_SECURITY > 0 )) && [[ -n $SIM_OUT && -f $SIM_OUT ]]; then
         printf 'Security updates in plan:\n'
         awk '/^Inst / && /-security/ {printf "  %s\n", $2}' "$SIM_OUT" | head -n 20
+    fi
+    if [[ -n $SIM_OUT && -f $SIM_OUT ]] && grep -q '^The following packages have been kept back:' "$SIM_OUT"; then
+        printf 'Kept back (not upgraded by default):\n'
+        awk '/^The following packages have been kept back:/ {f=1; next} f && NF == 0 {exit} f {print "  "$0}' "$SIM_OUT" | head -n 20
     fi
 }
 
@@ -164,7 +243,15 @@ show_diff() {
         info "Files are identical."
         return 0
     fi
-    diff -u -- "$old" "$new" 2>/dev/null | head -n 60 || true
+    if (( DIFF_COLOR )) && command -v less >/dev/null 2>&1 && [[ -t 1 ]]; then
+        diff -u --color=always -- "$old" "$new" | less -R
+    elif (( DIFF_COLOR )); then
+        diff -u --color=always -- "$old" "$new" | head -n 60 || true
+    elif command -v less >/dev/null 2>&1 && [[ -t 1 ]]; then
+        diff -u -- "$old" "$new" | less -R
+    else
+        diff -u -- "$old" "$new" 2>/dev/null | head -n 60 || true
+    fi
 }
 
 view_path() {
@@ -288,12 +375,13 @@ review_one_dpkg_new() {
     done
 }
 
-# Saved previous conffile version (.dpkg-old): mirror of the .pacsave flow,
-# minus restore (the current file always exists here; reverting is manual).
+# Saved previous conffile version (.dpkg-old): mirror of the .pacsave flow.
+# Restoring overwrites the current file with the saved one, so it backs the
+# current file up first (same .pacorig.<timestamp> scheme as .dpkg-new).
 review_one_dpkg_old() {
     local file=$1
     local base=${file%.dpkg-old}
-    local action
+    local action backup
 
     printf '\n%s\n' "$file"
     if [[ -f $base ]]; then
@@ -303,11 +391,50 @@ review_one_dpkg_old() {
     fi
 
     while :; do
-        printf 'Action [e]dit save / [v]iew save / [d]elete save / [s]kip / [q]uit: '
+        printf 'Action [r]estore / [e]dit save / [v]iew save / [d]elete save / [s]kip / [q]uit: '
         read -r action || { printf '\n'; return; }
         action=${action:0:1}
         printf '\n'
         case $action in
+            r|R)
+                if [[ -L $base ]]; then
+                    warn "Refusing automatic replacement of a symlink; edit or merge manually."
+                    continue
+                fi
+                if [[ -e $base && ! -f $base ]]; then
+                    warn "Refusing to replace $base because it is not a regular file."
+                    continue
+                fi
+                if [[ -e $base ]]; then
+                    ask_yes_no "Replace $base with $file? A timestamped backup will be kept." || {
+                        info "Restore cancelled."
+                        continue
+                    }
+                else
+                    ask_yes_no "Create $base from $file?" || {
+                        info "Creation cancelled."
+                        continue
+                    }
+                fi
+                backup=""
+                if [[ -e $base ]]; then
+                    backup="$base.pacorig.$(date +%Y%m%d-%H%M%S)"
+                    if ! sudo cp -a -- "$base" "$backup"; then
+                        warn "Could not create backup $backup; $file was left in place."
+                        continue
+                    fi
+                fi
+                if sudo cp -- "$file" "$base" && sudo rm -f -- "$file"; then
+                    if [[ -n $backup ]]; then
+                        ok "Restored $base (backup: $backup)."
+                    else
+                        ok "Created $base from $file."
+                    fi
+                else
+                    warn "Restore failed; $file was left in place."
+                fi
+                return
+                ;;
             e|E)
                 edit_path "$file"
                 ;;
@@ -425,19 +552,54 @@ service_diagnostic() {
     local deleted_pids
     deleted_pids=$(lsof +L1 -nP -Fpn 2>/dev/null | awk '/^p[0-9]+/ {pid=substr($0,2)} /^n.*\(deleted\)/ && pid {seen[pid]=1} END {for (p in seen) print p}' | sort -u)
     local count=0
-    if [[ -n $deleted_pids ]]; then
-        count=$(printf '%s\n' "$deleted_pids" | wc -l)
-        warn "$count process(es) use deleted files (updated libraries/binaries):"
-        local pid comm
-        for pid in $deleted_pids; do
-            comm=$(tr -d '\0' <"/proc/$pid/comm" 2>/dev/null || printf 'pid %s' "$pid")
-            printf '  %s (pid %s)\n' "$comm" "$pid"
-        done
-        info "Restart those processes (or reboot) when convenient; nothing was restarted automatically."
-    else
+    if [[ -z $deleted_pids ]]; then
         ok "No processes use deleted libraries."
+        SERVICE_STATUS="0 process(es) using deleted files"
+        (( failed_count )) && SERVICE_STATUS+=", $failed_count previously failed unit(s)"
+        return
     fi
-    SERVICE_STATUS="$count process(es) using deleted files"
+    count=$(printf '%s\n' "$deleted_pids" | wc -l)
+    warn "$count process(es) use deleted files (updated libraries/binaries):"
+    local pid comm unit cg
+    local -a user_units=()
+    local restarted=0 unsuccessful=0 skipped=0 unresolved=0
+    for pid in $deleted_pids; do
+        comm=$(tr -d '\0' <"/proc/$pid/comm" 2>/dev/null || printf 'pid %s' "$pid")
+        printf '  %s (pid %s)\n' "$comm" "$pid"
+        # Offer restarts only for user-manager services. System units and
+        # scopes (VPN clients, corporate agents) are report-only: on a
+        # managed laptop nothing system-level is restarted automatically.
+        cg=$(tr '\0' ' ' <"/proc/$pid/cgroup" 2>/dev/null || true)
+        unit=$(printf '%s\n' "$cg" | awk -F/ '/user\.slice\// {for (i=1; i<=NF; i++) if ($i ~ /\.service$/ && $i !~ /^user@/) u=$i} END {print u}')
+        if [[ -n $unit ]]; then
+            case " ${user_units[*]} " in
+                *" $unit "*) ;;
+                *) user_units+=("$unit") ;;
+            esac
+        else
+            unresolved=$((unresolved + 1))
+        fi
+    done
+    if (( ${#user_units[@]} > 0 )); then
+        local u
+        for u in "${user_units[@]}"; do
+            if ask_yes_no "Restart user service $u (using deleted files)?"; then
+                if systemctl --user restart "$u" 2>/dev/null; then
+                    ok "Restarted $u."
+                    restarted=$((restarted + 1))
+                else
+                    warn "Restart of $u failed."
+                    unsuccessful=$((unsuccessful + 1))
+                fi
+            else
+                skipped=$((skipped + 1))
+            fi
+        done
+    fi
+    if (( restarted == 0 && unsuccessful == 0 && skipped == 0 )); then
+        info "Restart those processes (or reboot) when convenient; nothing was restarted automatically."
+    fi
+    SERVICE_STATUS="$restarted restarted, $unsuccessful unsuccessful, $skipped skipped, $unresolved process(es) need manual review"
     (( failed_count )) && SERVICE_STATUS+=", $failed_count previously failed unit(s)"
 }
 
@@ -446,6 +608,13 @@ kernel_check() {
     local running newest kernel_reboot=0 fwupd_reboot=0
     running=$(uname -r)
     newest=$(find /boot -maxdepth 1 -name 'vmlinuz-*' 2>/dev/null | sort -V | tail -n 1 | sed 's/.*vmlinuz-//')
+    if [[ -n $newest ]]; then
+        info "Installed kernel images:"
+        local img
+        while IFS= read -r img; do
+            printf '  %s\n' "${img##*/vmlinuz-}"
+        done < <(find /boot -maxdepth 1 -name 'vmlinuz-*' 2>/dev/null | sort -V)
+    fi
 
     if [[ -z $newest ]]; then
         warn "No kernel images found in /boot; cannot determine reboot need from kernel versions."
@@ -499,13 +668,37 @@ print_summary() {
     fi
 }
 
-if [[ ${UPDATE_ALL_NO_BANNER:-0} != 1 ]] && command -v fastfetch >/dev/null 2>&1; then
-    fastfetch || printf 'Fastfetch banner failed; continuing with APT.\n' >&2
+# Start the initial simulation now so it overlaps the banner; counted after.
+run_simulation "$WORKDIR/initial.out" &
+SIM_PID=$!
+
+show_banner
+
+export EDITOR="${EDITOR:-micro}"
+export VISUAL="${VISUAL:-$EDITOR}"
+
+if command -v diff >/dev/null 2>&1 && diff --help 2>/dev/null | grep -q -- '--color'; then
+    DIFF_COLOR=1
+else
+    DIFF_COLOR=0
 fi
+
 printf 'Ubuntu package updates\nPrivate builds, Snap and Flatpak are not included.\n'
 
+section "Updater check"
+if ! check_other_updaters; then
+    wait "$SIM_PID" 2>/dev/null
+    UPGRADE_STATUS="not started (updater busy)"
+    ERRORS+=("Workflow aborted because another updater is running.")
+    print_summary
+    exit 1
+fi
+ok "No other updater is running."
+
 section "Available updates"
-collect_counts "$WORKDIR/initial.out"
+wait "$SIM_PID"
+SIM_RC=$?
+count_simulation "$WORKDIR/initial.out" "$SIM_RC"
 INIT_TOTAL=$C_TOTAL
 INIT_SECURITY=$C_SECURITY
 print_counts
@@ -515,9 +708,12 @@ if (( dry_run )); then
     info "[dry-run] Would run: sudo apt-get -o APT::Update::Error-Mode=any update && sudo apt-get --with-new-pkgs upgrade"
     UPGRADE_STATUS="skipped (dry-run)"
 else
-    # Authenticate once up front (like the CachyOS flow) so later prompted
-    # steps such as autoremove do not re-prompt mid-review.
-    sudo -v || exit "$?"
+    if ! auth_sudo; then
+        UPGRADE_STATUS="not started (sudo failed)"
+        ERRORS+=("Workflow aborted because sudo authentication failed.")
+        print_summary
+        exit 1
+    fi
     section "Refresh indexes"
     sudo apt-get -o APT::Update::Error-Mode=any update || exit "$?"
     printf '\nReview the upgrade plan below; APT will ask before installing.\n'

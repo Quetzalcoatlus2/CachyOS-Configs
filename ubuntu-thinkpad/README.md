@@ -359,6 +359,16 @@ record completion in a normal bullet.
   Limine `timeout: 5` could drop to 2 via `sudo sed -i 's/^timeout: 5$/timeout: 2/' /boot/limine.conf`
   (optional, may need reapplying after entry-tool regeneration). No Ubuntu
   deployment required by this pass.
+- Audit 18 (experience parity): `2026-12-10`; Ubuntu update flow now matches
+  the CachyOS experience: color output, workflow lock, fastfetch banner via
+  zsh, background initial simulation overlapping the banner, updater-busy
+  abort, upfront auth with summary-on-failure, kept-back package listing,
+  fwupd needs-reboot detection, kernel image listing, colored diffs through
+  less, `.dpkg-old` restore with timestamped backup, prompted restart of
+  affected *user* services only (system units stay report-only), and widget
+  last-checked timestamps. Interactive paths pty-harness-tested (conffile
+  restore and a real transient user-service restart). Ubuntu action: deploy
+  `update-all.sh` and `updates.sh`.
 - Workspace icon bugfix: `2026-12-10`; the merged rewrite map imported
   CachyOS's standalone `title<.*Simulink.*>` rule, which (title rules
   outrank class rules) turned every VSCode/Thunar/terminal window with

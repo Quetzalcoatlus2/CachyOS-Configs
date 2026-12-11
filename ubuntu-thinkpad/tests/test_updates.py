@@ -89,9 +89,37 @@ class UpdateTests(unittest.TestCase):
     def test_refresh_failure_stops_upgrade(self):
         self.env["SUDO_RC"] = "100"
         result = self.run_script("update-all.sh")
-        self.assertEqual(result.returncode, 100)
-        self.assertIn("failed (exit 100)", result.stderr)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("sudo authentication failed", result.stderr)
+        self.assertIn("failed (exit 1)", result.stderr)
         self.assertEqual((self.root / "calls").read_text().splitlines(), ["-v"])
+
+    def test_updater_busy_aborts(self):
+        self.stub("pgrep", 'case "$*" in *apt-get*|*dpkg*) echo "4242 apt-get -s upgrade" ;; *) exit 1 ;; esac')
+        result = self.run_script("update-all.sh")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Another updater is running", result.stderr)
+        self.assertFalse((self.root / "calls").exists())
+
+    def test_security_and_keptback_listed(self):
+        self.stub("apt-get", (
+            'case "$*" in '
+            '*-s*upgrade*) printf "Inst secpkg (1.0 Ubuntu:22.04/jammy-security [amd64])\\n\\nThe following packages have been kept back:\\n  heldpkg1 heldpkg2\\n" ;; '
+            'esac'
+        ))
+        result = self.run_script("update-all.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Security updates in plan:", result.stdout)
+        self.assertIn("secpkg", result.stdout)
+        self.assertIn("Kept back", result.stdout)
+        self.assertIn("heldpkg1", result.stdout)
+
+    def test_widget_last_checked(self):
+        self.stub("apt-get", "echo 'Inst pkg'")
+        result = self.run_script("updates.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertIn("Last checked:", data["tooltip"])
 
     def test_upgrade_follows_refresh(self):
         result = self.run_script("update-all.sh")
