@@ -334,6 +334,11 @@ record completion in a normal bullet.
   fields (AP MAC, link rate, gateway), widgets escape flag, corrected
   backlight scroll-direction tooltip, and the empty default audio icon.
   Ubuntu action: deploy the Waybar config and `audio-output.sh`/`netspeed.sh`.
+- Audit 19 (workflows): `2026-12-10`; Dependabot PR #2 (actions/checkout
+  v5 to v7) reviewed, checks green, squash-merged and verified on main
+  (run 48843944007). PR #1 (backup branch into main, open since
+  2026-10-19) is the automated snapshot mirror's artifact and is
+  intentionally left open/unmerged. No Ubuntu deployment required.
 - Audit 18 (workflow polish): `2026-12-10`; CI gains concurrency
   cancellation (superseded runs on a ref are cancelled), and the GitHub repo
   gained a description and topics via `gh repo edit`. Branch protection was
