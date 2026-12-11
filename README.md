@@ -206,7 +206,14 @@ should be warning-free. Also noted 2026-12-10: the tracked sysctl sets
 was found in sysctl files, the kernel command line, zram-generator, or
 Ananicy rules — left documented rather than churned. Two kernels are
 installed (`linux-cachyos-rc`, currently booted and the intended default per
-the user, and `linux-cachyos-bore-lto`).
+the user, and `linux-cachyos-bore-lto`). Whole-system checks on 2026-12-11:
+`pacman -Qk` reports zero missing files (only unreadable-by-user paths);
+VAAPI hardware decode verified for H.264/HEVC/VP9 on the Raven GPU (VP8/AV1
+have no hardware path on this APU and fall back to CPU); interactive zsh
+takes ~1.3 s to full init (`cachyos-config.zsh` ~0.7 s, fastfetch ~0.4 s)
+but the prompt is instant via Powerlevel10k's cached instant prompt; the
+`bind` package stays because it provides `dig` (its DNS server unit is
+disabled and unused).
 The `ly` login manager runs its stock example config (verified identical to
 the packaged example), so it is intentionally untracked. A journald size cap
 (`system/etc/systemd/journald.conf.d/50-size-cap.conf`, 256M/64M) is tracked
