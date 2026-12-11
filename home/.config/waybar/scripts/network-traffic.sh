@@ -19,162 +19,178 @@ format_rate() {
     fi
 }
 
-iface=""
-gw=""
-while read -r r_iface r_dest r_gw r_flags _; do
-    if [[ "$r_dest" == "00000000" ]] && (( (16#$r_flags & 2) != 0 )); then
-        iface="$r_iface"
-        gw="$(( 16#${r_gw:6:2} )).$(( 16#${r_gw:4:2} )).$(( 16#${r_gw:2:2} )).$(( 16#${r_gw:0:2} ))"
-        break
-    fi
-done < /proc/net/route
+# Continuous emitter (like calendar-belgium.py and netspeed.sh): Waybar
+# reads one JSON line per update. Re-running the whole script every second
+# would respawn bash plus coreutils 60 times a minute for the same result.
+parent=$PPID
+while true; do
+    # Exit when the Waybar that started us is gone, so reloads do not
+    # leave loops behind (same idiom as netspeed.sh).
+    read -r stat < "/proc/$$/stat"
+    # shellcheck disable=SC2086 # intentional splitting of /proc/stat fields
+    set -- ${stat##*) }
+    [ "$2" = "$parent" ] || exit 0
 
-if [[ -z "$iface" ]]; then
-    # No default route.  Pick a physical, carrier-up interface instead of the
-    # first "up" entry: docker0 and veth* stay up while the laptop is offline
-    # and would otherwise report a container address as the connection.
-    for devpath in /sys/class/net/*; do
-        dev="${devpath##*/}"
-        case "$dev" in
-            lo|docker*|veth*|br-*|virbr*|tailscale*|zt*|wg*|tun*|tap*) continue ;;
-        esac
-        [ -d "$devpath/wireless" ] || [ -e "$devpath/device" ] || continue
-        read -r state < "$devpath/operstate" 2>/dev/null || continue
-        [[ "$state" == "up" ]] || continue
-        iface="$dev"
-        break
-    done
-fi
-
-if [[ -z "$iface" ]]; then
-    printf '{"text":"🚫 Disconnected","tooltip":"🚫 Network Interface Status:\\n•Status: Disconnected","class":"disconnected"}\n'
-    exit 0
-fi
-
-read -r up_str _ < /proc/uptime
-now_cs="${up_str/./}"
-now_sec="${up_str%.*}"
-
-ip_addr=""
-cidr=""
-ssid="Wi-Fi"
-chan=""
-freq=""
-band=""
-rate=""
-bssid=""
-if [[ -f "$META_FILE" ]]; then
-    IFS='|' read -r m_iface m_time m_ip m_cidr m_ssid m_chan m_freq m_band m_rate m_bssid < "$META_FILE"
-    if [[ "$m_iface" == "$iface" ]] && (( now_sec - m_time < 15 )) && [[ -n "$m_ip" ]]; then
-        ip_addr="$m_ip"
-        cidr="$m_cidr"
-        ssid="$m_ssid"
-        chan="$m_chan"
-        freq="$m_freq"
-        band="$m_band"
-        rate="$m_rate"
-        bssid="$m_bssid"
-    fi
-fi
-
-if [[ -z "$ip_addr" ]]; then
-    while read -r _ _ _ addr_cidr _; do
-        if [[ "$addr_cidr" == */* ]]; then
-            ip_addr="${addr_cidr%/*}"
-            cidr="${addr_cidr#*/}"
+    iface=""
+    gw=""
+    while read -r r_iface r_dest r_gw r_flags _; do
+        if [[ "$r_dest" == "00000000" ]] && (( (16#$r_flags & 2) != 0 )); then
+            iface="$r_iface"
+            gw="$(( 16#${r_gw:6:2} )).$(( 16#${r_gw:4:2} )).$(( 16#${r_gw:2:2} )).$(( 16#${r_gw:0:2} ))"
             break
         fi
-    done < <(ip -4 -o addr show dev "$iface" 2>/dev/null)
+    done < /proc/net/route
+
+    if [[ -z "$iface" ]]; then
+        # No default route.  Pick a physical, carrier-up interface instead of the
+        # first "up" entry: docker0 and veth* stay up while the laptop is offline
+        # and would otherwise report a container address as the connection.
+        for devpath in /sys/class/net/*; do
+            dev="${devpath##*/}"
+            case "$dev" in
+                lo|docker*|veth*|br-*|virbr*|tailscale*|zt*|wg*|tun*|tap*) continue ;;
+            esac
+            [ -d "$devpath/wireless" ] || [ -e "$devpath/device" ] || continue
+            read -r state < "$devpath/operstate" 2>/dev/null || continue
+            [[ "$state" == "up" ]] || continue
+            iface="$dev"
+            break
+        done
+    fi
+
+    if [[ -z "$iface" ]]; then
+        printf '{"text":"🚫 Disconnected","tooltip":"🚫 Network Interface Status:\\n•Status: Disconnected","class":"disconnected"}\n'
+        sleep 1
+    continue
+    fi
+
+    read -r up_str _ < /proc/uptime
+    now_cs="${up_str/./}"
+    now_sec="${up_str%.*}"
+
+    ip_addr=""
+    cidr=""
+    ssid="Wi-Fi"
+    chan=""
+    freq=""
+    band=""
+    rate=""
+    bssid=""
+    if [[ -f "$META_FILE" ]]; then
+        IFS='|' read -r m_iface m_time m_ip m_cidr m_ssid m_chan m_freq m_band m_rate m_bssid < "$META_FILE"
+        if [[ "$m_iface" == "$iface" ]] && (( now_sec - m_time < 15 )) && [[ -n "$m_ip" ]]; then
+            ip_addr="$m_ip"
+            cidr="$m_cidr"
+            ssid="$m_ssid"
+            chan="$m_chan"
+            freq="$m_freq"
+            band="$m_band"
+            rate="$m_rate"
+            bssid="$m_bssid"
+        fi
+    fi
+
+    if [[ -z "$ip_addr" ]]; then
+        while read -r _ _ _ addr_cidr _; do
+            if [[ "$addr_cidr" == */* ]]; then
+                ip_addr="${addr_cidr%/*}"
+                cidr="${addr_cidr#*/}"
+                break
+            fi
+        done < <(ip -4 -o addr show dev "$iface" 2>/dev/null)
+
+        if [[ -d "/sys/class/net/$iface/wireless" ]]; then
+            ssid_out=$(nmcli -g GENERAL.CONNECTION dev show "$iface" 2>/dev/null)
+            if [[ -n "$ssid_out" ]]; then
+                # Keep quotes and backslashes from breaking the JSON string.
+                ssid=${ssid_out//\\/\\\\}
+                ssid=${ssid//\"/\\\"}
+            fi
+            wifi_info=$(iw dev "$iface" info 2>/dev/null)
+            read -r chan freq < <(awk '/channel/ {c=$2; f=$3; gsub(/[()]/,"",f); print c, f; exit}' <<< "$wifi_info")
+            if [[ -n "$freq" ]]; then
+                if (( freq >= 5925 )); then
+                    band="6 GHz"
+                elif (( freq >= 5000 )); then
+                    band="5 GHz"
+                elif (( freq >= 2400 )); then
+                    band="2.4 GHz"
+                fi
+            fi
+            link_info=$(iw dev "$iface" link 2>/dev/null)
+            rate=$(awk '/rx bitrate:/ {print $3 " " $4; exit}' <<< "$link_info")
+            bssid=$(awk '/Connected to/ {print $3; exit}' <<< "$link_info")
+        fi
+        printf "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" "$chan" "$freq" "$band" "$rate" "$bssid" > "$META_FILE"
+    fi
+
+    if [[ -z "$ip_addr" ]]; then
+        printf '{"text":"🔗 %s (No IP)","tooltip":"🔗 Network Interface Status:\\n•Device: %s\\n•Status: Connected (No IP)","class":"linked"}\n' "$iface" "$iface"
+        sleep 1
+    continue
+    fi
+
+    read -r rx_bytes < "/sys/class/net/$iface/statistics/rx_bytes"
+    read -r tx_bytes < "/sys/class/net/$iface/statistics/tx_bytes"
+    down_rate=0
+    up_rate=0
+
+    if [[ -f "$STATE_FILE" ]]; then
+        read -r p_iface p_cs p_rx p_tx < "$STATE_FILE"
+        p_cs="${p_cs//./}"; dt_cs=$(( now_cs - p_cs ))
+        if [[ "$p_iface" == "$iface" ]] && (( dt_cs > 0 )); then
+            (( rx_bytes >= p_rx )) && down_rate=$(( (rx_bytes - p_rx) * 100 / dt_cs ))
+            (( tx_bytes >= p_tx )) && up_rate=$(( (tx_bytes - p_tx) * 100 / dt_cs ))
+        fi
+    fi
+    printf "%s %s %s %s\n" "$iface" "$now_cs" "$rx_bytes" "$tx_bytes" > "$STATE_FILE"
+
+    down_str=$(format_rate "$down_rate")
+    up_str=$(format_rate "$up_rate")
 
     if [[ -d "/sys/class/net/$iface/wireless" ]]; then
-        ssid_out=$(nmcli -g GENERAL.CONNECTION dev show "$iface" 2>/dev/null)
-        if [[ -n "$ssid_out" ]]; then
-            # Keep quotes and backslashes from breaking the JSON string.
-            ssid=${ssid_out//\\/\\\\}
-            ssid=${ssid//\"/\\\"}
-        fi
-        wifi_info=$(iw dev "$iface" info 2>/dev/null)
-        read -r chan freq < <(awk '/channel/ {c=$2; f=$3; gsub(/[()]/,"",f); print c, f; exit}' <<< "$wifi_info")
-        if [[ -n "$freq" ]]; then
-            if (( freq >= 5925 )); then
-                band="6 GHz"
-            elif (( freq >= 5000 )); then
-                band="5 GHz"
-            elif (( freq >= 2400 )); then
-                band="2.4 GHz"
+        signal=0
+        level=""
+        while read -r w_iface _ w_link w_level _; do
+            if [[ "${w_iface%:}" == "$iface" ]]; then
+                link_int="${w_link%.*}"
+                level="${w_level%.*}"
+                # Prefer the dBm level; link quality is driver-specific. -50 dBm is
+                # treated as full scale and -100 dBm as zero.
+                if [[ "$level" =~ ^-?[0-9]+$ ]] && (( level < 0 )); then
+                    signal=$(( (level + 100) * 2 ))
+                else
+                    signal=$(( link_int * 100 / 70 ))
+                fi
+                (( signal < 0 )) && signal=0
+                (( signal > 100 )) && signal=100
+                break
             fi
+        done < /proc/net/wireless
+        text="📶${ssid}(${signal}%)🔻${down_str}🔺${up_str}"
+        net_icon="📶"
+    else
+        text="🌐${ip_addr}/${cidr}🔻${down_str}🔺${up_str}"
+        net_icon="🌐"
+    fi
+
+    tooltip="${net_icon} Network Interface Status:\\n•Device: ${iface}"
+    if [[ -d "/sys/class/net/$iface/wireless" ]]; then
+        tooltip+="\\n•Connection: ${ssid}"
+        [[ -n "$bssid" ]] && tooltip+="\\n•Access Point: ${bssid}"
+        [[ -n "$band" ]] && tooltip+="\\n•Band: ${band} (channel ${chan}, ${freq} MHz)"
+        [[ -n "$level" ]] && tooltip+="\\n•Signal: ${level} dBm (${signal}%)"
+        [[ -n "$rate" ]] && tooltip+="\\n•Link Rate: ${rate}"
+    else
+        speed=$(cat "/sys/class/net/$iface/speed" 2>/dev/null || true)
+        if [[ "$speed" =~ ^[0-9]+$ ]] && (( speed > 0 )); then
+            tooltip+="\\n•Link Speed: ${speed} Mbit/s"
         fi
-        link_info=$(iw dev "$iface" link 2>/dev/null)
-        rate=$(awk '/rx bitrate:/ {print $3 " " $4; exit}' <<< "$link_info")
-        bssid=$(awk '/Connected to/ {print $3; exit}' <<< "$link_info")
     fi
-    printf "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" "$chan" "$freq" "$band" "$rate" "$bssid" > "$META_FILE"
-fi
+    tooltip+="\\n•IP Address: ${ip_addr}/${cidr}"
+    [[ -n "$gw" ]] && tooltip="${tooltip}\\n•Gateway: ${gw}"
+    tooltip="${tooltip}\\n•Download: ${down_str}\\n•Upload: ${up_str}"
 
-if [[ -z "$ip_addr" ]]; then
-    printf '{"text":"🔗 %s (No IP)","tooltip":"🔗 Network Interface Status:\\n•Device: %s\\n•Status: Connected (No IP)","class":"linked"}\n' "$iface" "$iface"
-    exit 0
-fi
-
-read -r rx_bytes < "/sys/class/net/$iface/statistics/rx_bytes"
-read -r tx_bytes < "/sys/class/net/$iface/statistics/tx_bytes"
-down_rate=0
-up_rate=0
-
-if [[ -f "$STATE_FILE" ]]; then
-    read -r p_iface p_cs p_rx p_tx < "$STATE_FILE"
-    p_cs="${p_cs//./}"; dt_cs=$(( now_cs - p_cs ))
-    if [[ "$p_iface" == "$iface" ]] && (( dt_cs > 0 )); then
-        (( rx_bytes >= p_rx )) && down_rate=$(( (rx_bytes - p_rx) * 100 / dt_cs ))
-        (( tx_bytes >= p_tx )) && up_rate=$(( (tx_bytes - p_tx) * 100 / dt_cs ))
-    fi
-fi
-printf "%s %s %s %s\n" "$iface" "$now_cs" "$rx_bytes" "$tx_bytes" > "$STATE_FILE"
-
-down_str=$(format_rate "$down_rate")
-up_str=$(format_rate "$up_rate")
-
-if [[ -d "/sys/class/net/$iface/wireless" ]]; then
-    signal=0
-    level=""
-    while read -r w_iface _ w_link w_level _; do
-        if [[ "${w_iface%:}" == "$iface" ]]; then
-            link_int="${w_link%.*}"
-            level="${w_level%.*}"
-            # Prefer the dBm level; link quality is driver-specific. -50 dBm is
-            # treated as full scale and -100 dBm as zero.
-            if [[ "$level" =~ ^-?[0-9]+$ ]] && (( level < 0 )); then
-                signal=$(( (level + 100) * 2 ))
-            else
-                signal=$(( link_int * 100 / 70 ))
-            fi
-            (( signal < 0 )) && signal=0
-            (( signal > 100 )) && signal=100
-            break
-        fi
-    done < /proc/net/wireless
-    text="📶${ssid}(${signal}%)🔻${down_str}🔺${up_str}"
-    net_icon="📶"
-else
-    text="🌐${ip_addr}/${cidr}🔻${down_str}🔺${up_str}"
-    net_icon="🌐"
-fi
-
-tooltip="${net_icon} Network Interface Status:\\n•Device: ${iface}"
-if [[ -d "/sys/class/net/$iface/wireless" ]]; then
-    tooltip+="\\n•Connection: ${ssid}"
-    [[ -n "$bssid" ]] && tooltip+="\\n•Access Point: ${bssid}"
-    [[ -n "$band" ]] && tooltip+="\\n•Band: ${band} (channel ${chan}, ${freq} MHz)"
-    [[ -n "$level" ]] && tooltip+="\\n•Signal: ${level} dBm (${signal}%)"
-    [[ -n "$rate" ]] && tooltip+="\\n•Link Rate: ${rate}"
-else
-    speed=$(cat "/sys/class/net/$iface/speed" 2>/dev/null || true)
-    if [[ "$speed" =~ ^[0-9]+$ ]] && (( speed > 0 )); then
-        tooltip+="\\n•Link Speed: ${speed} Mbit/s"
-    fi
-fi
-tooltip+="\\n•IP Address: ${ip_addr}/${cidr}"
-[[ -n "$gw" ]] && tooltip="${tooltip}\\n•Gateway: ${gw}"
-tooltip="${tooltip}\\n•Download: ${down_str}\\n•Upload: ${up_str}"
-
-printf '{"text":"%s","tooltip":"%s","class":"network-traffic"}\n' "$text" "$tooltip"
+    printf '{"text":"%s","tooltip":"%s","class":"network-traffic"}\n' "$text" "$tooltip"
+    sleep 1
+done

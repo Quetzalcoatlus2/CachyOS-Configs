@@ -125,12 +125,17 @@ The long-running helpers are sized for a full session, not a benchmark:
   the script as continuous and `restart-interval` restarts it after a crash.
 - `custom/audio-output` polls every 5 seconds. It uses `pactl -f json` with a
   text fallback so older `pactl` versions still work.
-- `media-idle-inhibit.sh` polls every 2 seconds. One `playerctl` call returns
-  every player's status, and a Playing player returns before PipeWire is
-  queried. The sink check and the MPRIS exclusion are unchanged.
-- Network throughput stays at 1 second, notifications at 2, CPU, memory and
-  temperature at 2, disk at 30, battery at 10, and the update check at 1 hour.
-  The ThinkPad `custom/netspeed` helper loops itself at 1 second.
+- `media-idle-inhibit.sh` polls every 5 seconds (each external call under a
+  3-second `timeout`, so a stalled D-Bus/PipeWire cannot wedge the loop). One
+  `playerctl` call returns every player's status, and a Playing player returns
+  before PipeWire is queried. The sink check and the MPRIS exclusion are
+  unchanged.
+- `custom/network` is also a continuous emitter (no `interval`): one bash
+  process prints a JSON line per second and exits when Waybar goes away,
+  instead of respawning the script 60 times a minute. Notifications poll at
+  5 seconds, CPU/memory/temperature at 2, disk at 30, battery at 10, and the
+  update check at 1 hour. The ThinkPad `custom/netspeed` helper likewise
+  loops itself at 1 second.
 
 On the Ryzen host these changes reduced the Waybar process tree from about 20%
 to about 14% of one CPU core in an idle session, and the media daemon from
@@ -183,8 +188,9 @@ the browser's own clearing, and the three downloaded videos in `~/Downloads`
 
 Memory footprint, measured 2026-12-10: all persistent custom processes
 together are only ~95 MB PSS (Waybar 45 MB, calendar 12 MB, autotiling 6 MB,
-mako 2 MB, media daemon and watchers ~1 MB), and the per-second script
-spawns (network-traffic, audio-output) peak at ~12 MB for milliseconds.
+mako 2 MB, media daemon and watchers ~1 MB), and the remaining per-run script
+spawns (audio-output) peak at ~12 MB for milliseconds; network-traffic is a
+continuous process since the emitter conversion, so it no longer spawns.
 Brave and the agent apps dominate RAM by two orders of magnitude, so no
 script restructuring is warranted; the media-idle poll and the notification
 count poll were relaxed from 2 s to 5 s to cut spawn churn (the idle timeout

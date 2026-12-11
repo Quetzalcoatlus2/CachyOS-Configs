@@ -343,6 +343,16 @@ record completion in a normal bullet.
   are host-justified (microphone/sink toggle tools, makoctl paths, sensor
   thresholds/paths, screenshot editor app, volume key tooling — all
   behaviorally equivalent). Ubuntu action: deploy the Waybar config.
+- Audit 17 (performance): `2026-12-10`; CachyOS `network-traffic.sh`
+  converted from per-second exec to a continuous emitter (the
+  calendar/netspeed pattern): one long-lived bash prints a JSON line per
+  second instead of respawning bash+coreutils 60 times a minute; exits when
+  its Waybar parent dies (verified), stream format unchanged. Boot-time
+  analysis: initrd is 40 MB and fine — the long initrd phase is LUKS
+  passphrase entry (TPM2 enrollment PENDING above would remove it);
+  Limine `timeout: 5` could drop to 2 via `sudo sed -i 's/^timeout: 5$/timeout: 2/' /boot/limine.conf`
+  (optional, may need reapplying after entry-tool regeneration). No Ubuntu
+  deployment required by this pass.
 - Workspace icon bugfix: `2026-12-10`; the merged rewrite map imported
   CachyOS's standalone `title<.*Simulink.*>` rule, which (title rules
   outrank class rules) turned every VSCode/Thunar/terminal window with
