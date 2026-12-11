@@ -334,6 +334,12 @@ record completion in a normal bullet.
   fields (AP MAC, link rate, gateway), widgets escape flag, corrected
   backlight scroll-direction tooltip, and the empty default audio icon.
   Ubuntu action: deploy the Waybar config and `audio-output.sh`/`netspeed.sh`.
+- Audit 18 (workflow polish): `2026-12-10`; CI gains concurrency
+  cancellation (superseded runs on a ref are cancelled), and the GitHub repo
+  gained a description and topics via `gh repo edit`. Branch protection was
+  considered and rejected: required-status-checks would block the agents'
+  direct-push workflow (checks only run after a push lands). No Ubuntu
+  deployment required.
 - Audit 16 (parity sweep 2): `2026-12-10`; bindsym action diff and Waybar
   module-definition diff reviewed. Real gaps closed: `sway/workspaces` is
   now identical on both hosts (compact `"{name}{windows}"` format, merged
