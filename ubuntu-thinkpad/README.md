@@ -15,9 +15,23 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
-- Last full sync: `2026-12-09`; Ubuntu integrated `5a359cc` from CachyOS.
-  The only applicable incoming change was the shared Waybar tooltip delay;
-  the CachyOS-side paths in the repository were not deployed to Ubuntu.
+- Last full sync: `2026-12-11`; Ubuntu fast-forwarded from `0fb71a0` to
+  `55843cf`. Deployed the Ubuntu activity overview, media idle inhibitor,
+  Simulink tile helper, Waybar config/CSS and audio/disk/network/APT scripts,
+  and Sway launcher. Waybar reloaded in place with one process; before/after
+  screenshots confirmed the bar retained its compact size and the 800 ms
+  tooltip build was kept. The media idle and Simulink workers were restarted
+  without duplicates. The updater was tested in dry-run mode only. All 29
+  Ubuntu tests passed.
+- Ubuntu adaptations in this sync: the Sway launcher prunes captures without
+  modifying the arguments passed to Sway. The APT tooltip escapes markup in
+  the script only; Waybar no longer escapes the same output a second time.
+  CachyOS-only packages, system policy and CI changes were not installed on
+  Ubuntu. The local `SUMO_HOME` export was preserved. The older privileged
+  battery helper, missing system drop-ins and root-only Micro files remain
+  pending interactive sudo. In particular, the resolver was not restarted or
+  changed during VPN diagnosis. Chrony was synchronized at verification.
+  `sync.sh check`: 66 of 74 paths match, with only those documented exceptions.
 - Agent protocol + drift check: `2026-12-10`; CachyOS added live-drift
   detection to `sync.sh check` (compares this host's `ubuntu-thinkpad/` tree
   against live `$HOME` and `/` paths) and standardized the PENDING bullets
@@ -27,13 +41,13 @@ record completion in a normal bullet.
   `9009e2f` has no Ubuntu impact.
 - Audit fixes: `2026-12-10`; the Ubuntu tree now pads netspeed signal/rates
   to fixed width in `netspeed.sh` and prunes DisplayLink crash captures to
-  the newest 10 in `sway-displaylink`. Ubuntu action: deploy those two files
-  (no restart beyond Waybar picking up the script on its next module start).
+  the newest 10 in `sway-displaylink`. Both files were deployed on
+  `2026-12-11`; the launcher change takes effect when Sway starts.
   `sync.sh check` also compares executable modes now. The CachyOS
   network-module padding has its own equivalent here; nothing else to deploy.
 - Audit fixes 2: `2026-12-10`; both Waybar configs now carry worst-case
-  `min-length` on right-cluster modules so digit-count changes cannot shift
-  neighbours' tooltip anchors (Ubuntu action: deploy the updated config).
+  `min-length` on right-cluster modules. The later compact-layout revert
+  superseded those settings before Ubuntu deployment.
   An LLMNR-off resolved drop-in is now tracked on both hosts; see the two
   PENDING items below. CachyOS udev io-scheduler warnings from the
   2026-12-04 boot predate the TEST-guarded rule and need no Ubuntu action.
@@ -75,15 +89,17 @@ record completion in a normal bullet.
   battery-full check and the optimized audio/calendar implementations are live.
   The old live `clock.sh` was removed because `calendar-belgium.py` is now
   continuous.
-- User config on disk: all 61 tracked files under `ubuntu-thinkpad/.config` and
-  `ubuntu-thinkpad/.local` (plus `.zshrc`/`.p10k.zsh`) match their live
-  `$HOME` counterparts; `sync.sh check` now re-verifies this on every run.
+- User config on disk: the tracked files under `ubuntu-thinkpad/.config` and
+  `ubuntu-thinkpad/.local` match their live counterparts. The deliberate
+  difference in `.zshrc` is listed above; `sync.sh check` reports it.
 - Live daemons: Waybar, `swayidle`, `media-idle-inhibit.sh` and the
   `battery-full-notify.sh` worker are each running as single user processes.
   `swayidle` has logind support and still uses 3600/3900-second timeouts.
-  No active playback was present during this sync, so the MPRIS/audio hold and
-  release transition was not forced; the daemon is installed and running.
-- PENDING(ubuntu, verify): force one media idle-inhibitor cycle (playback held, pause released, swayidle log confirms both) and record the result here. Added 2026-12-10.
+  A silent non-MPRIS playback test on `2026-12-11` confirmed the live media
+  worker holds the idle inhibitor while playing and releases it on stop.
+- PENDING(ubuntu, verify): check the MPRIS-specific transition (playback
+  held, pause released even if the audio stream remains open) and record
+  the result here. Non-MPRIS playback and stop were verified. Added 2026-12-10.
 - PENDING(ubuntu): install the updated battery-suspend helper and run its `--check`; blocked on interactive sudo. Added 2026-12-08. Commands: from the repository root,
   `sudo install -o root -g root -m 0644
   ubuntu-thinkpad/system/usr/local/libexec/battery-suspend-then-hibernate.py
@@ -132,6 +148,22 @@ record completion in a normal bullet.
   `8c3abc6915af155926796e35a4633311dcb97ce238f2cabc667a7245dcba74f4`;
   config, style and scripts match the repository. The calendar is now one
   continuous Python process and the audio-output script polls every 5 seconds.
+- Forced logout on `2026-12-11`: stock Sway segfaulted in
+  `unmanaged_handle_unmap` while destroying an unmanaged XWayland scene node.
+  The next graphical session started without a reboot. No VPN event was
+  established as the trigger; the GlobalProtect client and settings were
+  untouched. The cumulative XWayland lifetime patch now also clears the
+  unmanaged scene pointer and detaches its geometry listener on node
+  destruction. The rebuilt Sway passed config validation and an isolated
+  XWayland test with 12 popup map/move/unmap cycles. Build ID
+  `7cbc07ccd6d5a8a44c31fcb339206629d273c5a2` is installed in the private
+  prefix. The previous binary was backed up locally. Future crash captures
+  include process mappings to resolve private-loader frames.
+- PENDING(ubuntu, verify): at a convenient break, log out and log back into
+  Sway (DisplayLink) so the installed build takes over. Run
+  `swaymsg -t get_version` and confirm the Dec 11 build; monitor normal X11
+  application and VPN use for recurrence. The Dec 11 running session was
+  deliberately left on the prior build. Added 2026-12-11.
 - Freeze investigation on `2026-12-08`: the prior graphical boot stopped
   recording at 11:06:34, Sway's debugger capture ended at 11:05:47 without a
   compositor signal or assertion backtrace, and the new kernel boot began at
@@ -139,14 +171,26 @@ record completion in a normal bullet.
   not a SwayFX/SceneFX teardown crash: forcewake and GuC failures began at
   11:03:40, an i915 fence named `msedge[1398285]` at 11:04:00, and the driver
   logged `GPU HANG`, a soft lockup and failed GuC reinitialization. Ubuntu is
-  already on its newest 6.8.0-149 HWE kernel, current firmware and current
-  BIOS, with `i915.enable_psr=0` active. As a workload-specific mitigation,
-  Edge launches through `.local/bin/microsoft-edge-stable` with
-  `--disable-gpu`; the Sway shortcut and the local `.desktop` override use it.
-  Other applications keep hardware acceleration. Set `EDGE_ENABLE_GPU=1` only
-  for a one-off diagnostic launch. Fully exit Edge and relaunch it after
-  deploying the wrapper.
-- PENDING(ubuntu, verify): confirm Edge was fully exited and relaunched through the wrapper (running `msedge` command line contains `--disable-gpu`) and record the result here. Added 2026-12-08.
+  already on its newest offered 6.8.0-149 HWE kernel and firmware, with
+  `i915.enable_psr=0` active. BIOS 1.21 is confirmed active on `2026-12-11`;
+  the logout above is not evidence of another GPU freeze. No boot, kernel or
+  firmware settings were changed. Temperatures reached 99–103 °C under load
+  during diagnosis, but no link to the Dec 8 GPU hang was established.
+- Edge GPU mitigation: the Sway shortcut and both Edge desktop IDs now
+  launch `.local/bin/microsoft-edge-stable` with `--disable-gpu`. On
+  `2026-12-11` the default `com.microsoft.Edge.desktop` previously bypassed
+  the wrapper; GLib now resolves HTTPS to the local override. The open Edge
+  process still lacks the flag. PWAs and direct vendor launches can bypass
+  desktop overrides. Other applications keep hardware acceleration.
+  `EDGE_ENABLE_GPU=1` remains available for a one-off diagnostic launch.
+- PENDING(ubuntu, verify): fully exit Edge and reopen it via the Sway shortcut
+  or an ordinary HTTPS link; check `edge://version` for `--disable-gpu` or
+  `edge://gpu` for software-only rendering. For a PWA that bypasses the
+  wrapper, disable graphics acceleration in Edge's system settings and
+  restart Edge. Monitor normal Meet use on BIOS 1.21. If another freeze
+  requires reboot, inspect `sudo journalctl -k -b -1` for i915, forcewake
+  and GuC errors, and escalate confirmed repeats to IT for a supported
+  graphics stack rather than guessing at driver flags. Added 2026-12-11.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate
@@ -324,11 +368,14 @@ newer header passed as an include override.
 It uses the system Mesa libraries and XWayland 22.1.1. DisplayLink driver
 6.4.0-22 and EVDI 1.15.1 were installed during verification.
 
-The launcher intentionally uses stock Sway instead of SwayFX/SceneFX. Repeated
-XWayland scene-lifecycle crashes affected unrelated clients, including Teams,
+The launcher intentionally uses the upstream Sway base instead of
+SwayFX/SceneFX. Repeated XWayland scene-lifecycle crashes affected unrelated clients, including Teams,
 even when SceneFX destroy guards were applied. This configuration only used the
 SwayFX-specific `corner_radius 0` setting, so removing it leaves the rendered
 desktop unchanged while avoiding the crashing forked scene implementation.
+Apply `patches/sway-xwayland-scene-destroy-listener.patch` to clean Sway
+1.12 (`8886939`) before building. It fixes managed and unmanaged XWayland
+scene lifetimes without changing wlroots or disabling XWayland.
 
 Waybar 0.16.0 is built with `patches/waybar-hover-tooltips.patch.gz`. GTK3 normally
 hides a tooltip as soon as the pointer leaves the bar module. The patch uses one

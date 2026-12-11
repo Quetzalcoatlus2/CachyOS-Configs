@@ -134,7 +134,6 @@
     "interval": 3600,
     "signal": 8,
     "return-type": "json",
-    "escape": true,
     "tooltip": true,
     "on-click": "foot -T 'System Update' bash \"$HOME/.config/waybar/scripts/update-all.sh\""
   },

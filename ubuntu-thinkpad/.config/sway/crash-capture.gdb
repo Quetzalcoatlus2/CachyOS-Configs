@@ -27,6 +27,7 @@ end
 echo SWAY_CRASH_BACKTRACE_BEGIN\n
 thread apply all bt
 info sharedlibrary
+info proc mappings
 echo SWAY_CRASH_BACKTRACE_END\n
 kill
 quit 1
