@@ -5,8 +5,8 @@
 #   .dpkg-* conffile leftovers -> deleted-library diagnostic ->
 #   kernel/reboot check -> summary.
 # Designed to mirror the CachyOS script's safety properties: inspections are
-# read-only simulations, removals are prompted, nothing is restarted or
-# rebooted automatically, and failures surface in the summary.
+# read-only simulations, removals are prompted, only allowlisted background
+# services restart automatically, and reboots are never initiated.
 set -u
 
 dry_run=0
@@ -210,7 +210,7 @@ review_autoremove() {
     printf 'Autoremovable packages (%s):\n' "$count"
     printf '%s\n' "$pkgs" | sed 's/^/  /'
     if (( dry_run )); then
-        info "[dry-run] Would offer to remove these with: sudo apt-get autoremove"
+        info "[dry-run] Would offer to remove these with: sudo NEEDRESTART_MODE=l apt-get autoremove"
         AUTOREMOVE_STATUS="dry-run ($count listed)"
         return
     fi
@@ -219,7 +219,7 @@ review_autoremove() {
         AUTOREMOVE_STATUS="skipped ($count pending)"
         return
     fi
-    if sudo apt-get autoremove; then
+    if sudo NEEDRESTART_MODE=l apt-get autoremove; then
         ok "Autoremove finished."
         AUTOREMOVE_STATUS="removed $count"
     else
@@ -538,6 +538,30 @@ review_conffiles() {
 }
 
 
+restart_safe_user_service() {
+    local unit=$1 metadata
+    case $unit in
+        tracker-miner-fs-3.service|tracker-extract-3.service) ;;
+        *) return 2 ;;
+    esac
+
+    metadata=$(systemctl --user show "$unit" -p Id -p RefuseManualStop \
+        -p RequiredBy -p RequisiteOf -p BoundBy -p ConsistsOf \
+        -p PropagatesStopTo -p OnSuccess -p OnFailure) || return 2
+    # Even an allowlisted unit is unsafe if stopping it can affect other units.
+    grep -Fxq "Id=$unit" <<< "$metadata" || return 2
+    grep -Fxq 'RefuseManualStop=no' <<< "$metadata" || return 2
+    if grep -Eq '^(RequiredBy|RequisiteOf|BoundBy|ConsistsOf|PropagatesStopTo|OnSuccess|OnFailure)=.+' <<< "$metadata"; then
+        return 2
+    fi
+    systemctl --user is-active --quiet "$unit" || return 2
+    if systemctl --user try-restart "$unit" &&
+        systemctl --user is-active --quiet "$unit"; then
+        return 0
+    fi
+    return 1
+}
+
 service_diagnostic() {
     section "Service restart diagnostic"
     local failed_count=0
@@ -548,7 +572,7 @@ service_diagnostic() {
         warn "Failed system units: $failed_count (see: systemctl --failed)"
     fi
     if (( dry_run )); then
-        info "[dry-run] Would list processes using deleted libraries."
+        info "[dry-run] Would check processes using deleted files and restart only safe background services."
         SERVICE_STATUS="dry-run ($failed_count failed unit(s))"
         return
     fi
@@ -558,7 +582,7 @@ service_diagnostic() {
         return
     fi
     local deleted_pids
-    deleted_pids=$(lsof +L1 -nP -Fpn 2>/dev/null | awk '/^p[0-9]+/ {pid=substr($0,2)} /^n.*\(deleted\)/ && pid {seen[pid]=1} END {for (p in seen) print p}' | sort -u)
+    deleted_pids=$(lsof +L1 -nP -Fpn 2>/dev/null | awk '/^p[0-9]+/ {pid=substr($0,2)} /^n\/usr\/.*\(deleted\)$/ && pid {seen[pid]=1} END {for (p in seen) print p}' | sort -u)
     local count=0
     if [[ -z $deleted_pids ]]; then
         ok "No processes use deleted libraries."
@@ -568,18 +592,18 @@ service_diagnostic() {
     fi
     count=$(printf '%s\n' "$deleted_pids" | wc -l)
     warn "$count process(es) use deleted files (updated libraries/binaries):"
-    local pid comm unit cg
+    local pid comm unit cg uid active_user_service self_cgroup
+    uid=$(id -u)
+    active_user_service="^/user\\.slice/user-$uid\\.slice/user@$uid\\.service/([^/]+\\.slice/)*([^/]+\\.service)(/|$)"
+    self_cgroup=$(awk -F: '$1 == "0" {print $3; exit}' "/proc/$$/cgroup")
     local -a user_units=()
     local restarted=0 unsuccessful=0 skipped=0 unresolved=0
     for pid in $deleted_pids; do
         comm=$(tr -d '\0' <"/proc/$pid/comm" 2>/dev/null || printf 'pid %s' "$pid")
         printf '  %s (pid %s)\n' "$comm" "$pid"
-        # Offer restarts only for user-manager services. System units and
-        # scopes (VPN clients, corporate agents) are report-only: on a
-        # managed laptop nothing system-level is restarted automatically.
-        cg=$(tr '\0' ' ' <"/proc/$pid/cgroup" 2>/dev/null || true)
-        unit=$(printf '%s\n' "$cg" | awk -F/ '/user\.slice\// {for (i=1; i<=NF; i++) if ($i ~ /\.service$/ && $i !~ /^user@/) u=$i} END {print u}')
-        if [[ -n $unit ]]; then
+        cg=$(awk -F: '$1 == "0" {print $3; exit}' "/proc/$pid/cgroup" 2>/dev/null)
+        if [[ $cg =~ $active_user_service ]]; then
+            unit=${BASH_REMATCH[2]}
             case " ${user_units[*]} " in
                 *" $unit "*) ;;
                 *) user_units+=("$unit") ;;
@@ -589,25 +613,24 @@ service_diagnostic() {
         fi
     done
     if (( ${#user_units[@]} > 0 )); then
-        local u
+        local u restart_rc
         for u in "${user_units[@]}"; do
-            if ask_yes_no "Restart user service $u (using deleted files)?"; then
-                if systemctl --user restart "$u" 2>/dev/null; then
-                    ok "Restarted $u."
-                    restarted=$((restarted + 1))
-                else
-                    warn "Restart of $u failed."
-                    unsuccessful=$((unsuccessful + 1))
-                fi
-            else
-                skipped=$((skipped + 1))
+            restart_rc=2
+            if [[ -n $self_cgroup && "$self_cgroup/" != *"/$u/"* ]]; then
+                restart_rc=0
+                restart_safe_user_service "$u" || restart_rc=$?
             fi
+            case $restart_rc in
+                0) ok "Restarted $u."; restarted=$((restarted + 1)) ;;
+                2) info "Deferred $u; not verified safe to restart."; skipped=$((skipped + 1)) ;;
+                *) warn "Restart of $u failed."; unsuccessful=$((unsuccessful + 1)) ;;
+            esac
         done
     fi
     if (( restarted == 0 && unsuccessful == 0 && skipped == 0 )); then
         info "Restart those processes (or reboot) when convenient; nothing was restarted automatically."
     fi
-    SERVICE_STATUS="$restarted restarted, $unsuccessful unsuccessful, $skipped skipped, $unresolved process(es) need manual review"
+    SERVICE_STATUS="$restarted restarted, $unsuccessful unsuccessful, $skipped deferred, $unresolved process(es) need manual review"
     (( failed_count )) && SERVICE_STATUS+=", $failed_count previously failed unit(s)"
 }
 
@@ -711,7 +734,7 @@ print_counts
 if (( dry_run )); then
     section "Upgrade plan (simulation)"
     cat "$WORKDIR/initial.out"
-    info "[dry-run] Would run: sudo apt-get -o APT::Update::Error-Mode=any update && sudo apt-get --with-new-pkgs upgrade"
+    info "[dry-run] Would run: sudo apt-get -o APT::Update::Error-Mode=any update && sudo NEEDRESTART_MODE=l apt-get --with-new-pkgs upgrade"
     UPGRADE_STATUS="skipped (dry-run)"
 else
     if ! auth_sudo; then
@@ -723,7 +746,8 @@ else
     section "Refresh indexes"
     sudo apt-get -o APT::Update::Error-Mode=any update || exit "$?"
     printf '\nReview the upgrade plan below; APT will ask before installing.\n'
-    sudo apt-get --with-new-pkgs upgrade || exit "$?"
+    # Keep the distribution's needrestart hook report-only for this workflow.
+    sudo NEEDRESTART_MODE=l apt-get --with-new-pkgs upgrade || exit "$?"
     UPGRADE_STATUS="success"
     if [[ -f /var/run/reboot-required ]]; then
         printf '\nA reboot is required; restart manually when convenient.\n'

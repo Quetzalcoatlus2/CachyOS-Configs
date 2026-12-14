@@ -15,6 +15,13 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+- APT restart safety, `2026-12-14`: the user D-Bus service was stopped
+  during the old per-service restart flow, immediately before the session
+  ended. The updater now automatically restarts only affected Tracker
+  indexers with no stop dependencies. D-Bus, the desktop, portals, audio,
+  VPN, system units and unclassified services are report-only; there are
+  no per-service prompts. The APT `needrestart` hook is also report-only
+  for upgrade and autoremove in this workflow.
 - APT widget follow-up, `2026-12-14`: installed an updater preflight fix
   for the widget's concurrent read-only APT poll. Actual APT upgrades
   and the DPKG lock still block the workflow. The updater now releases
@@ -548,7 +555,7 @@ not initiated. After upgrading it mirrors the CachyOS phases with APT
 equivalents: an autoremove review (simulated list, prompted before running),
 an archive-cache report (apt's autoclean timer manages pruning), `.dpkg-*`
 conffile leftovers with optional diffs, a deleted-library process diagnostic
-(report only — nothing is restarted automatically), and a kernel/reboot
+(only verified-safe Tracker user services can restart automatically), and a kernel/reboot
 check, ending in a summary. The widget likewise gained the CachyOS
 state-change notification (silent baseline, notify only when the pending set
 changes, never on partial-source runs).

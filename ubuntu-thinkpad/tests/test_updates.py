@@ -27,6 +27,7 @@ class UpdateTests(unittest.TestCase):
             XDG_RUNTIME_DIR=str(self.root),
         )
         self.stub("fuser", "exit 1")
+        self.stub("lsof", "exit 1")
         self.stub("pgrep", "exit 1")
         self.stub("sudo", 'printf "%s\\n" "$*" >> "$CALLS"\nexit "${SUDO_RC:-0}"')
         self.stub("notify-send", 'printf "NOTIFY: %s\\n" "$*" >> "$CALLS"')
@@ -173,7 +174,37 @@ class UpdateTests(unittest.TestCase):
         result = self.run_script("update-all.sh")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / "calls").read_text().splitlines(),
-                         ["-v", "apt-get -o APT::Update::Error-Mode=any update", "apt-get --with-new-pkgs upgrade"])
+                         ["-v", "apt-get -o APT::Update::Error-Mode=any update",
+                          "NEEDRESTART_MODE=l apt-get --with-new-pkgs upgrade"])
+
+    def test_only_safe_user_service_can_restart_without_a_prompt(self):
+        source = (SCRIPTS / "update-all.sh").read_text()
+        start = source.index("restart_safe_user_service()")
+        end = source.index("\nservice_diagnostic()", start)
+        policy = source[start:end]
+        self.stub("systemctl", (
+            'case "$2" in '
+            'show) printf "Id=%s\\nRefuseManualStop=no\\nBoundBy=%s\\n" "$3" "${DEPENDENT:-}" ;; '
+            'try-restart) printf "%s\\n" "$*" >> "$CALLS" ;; '
+            'is-active) exit 0 ;; '
+            '*) exit 1 ;; esac'
+        ))
+        for unit, dependent, expected in [
+            ("dbus.service", "", 2),
+            ("xdg-desktop-portal.service", "", 2),
+            ("pipewire.service", "", 2),
+            ("tracker-miner-fs-3.service", "graphical-session.target", 2),
+            ("tracker-miner-fs-3.service", "", 0),
+        ]:
+            with self.subTest(unit=unit, dependent=dependent):
+                result = subprocess.run(
+                    ["bash", "-c", policy + '\nrestart_safe_user_service "$1"', "_", unit],
+                    env=dict(self.env, DEPENDENT=dependent), stdin=subprocess.DEVNULL,
+                    text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, expected, result.stderr)
+        self.assertEqual((self.root / "calls").read_text().splitlines(),
+                         ["--user try-restart tracker-miner-fs-3.service"])
 
     def test_security_listing_and_fwupd_reboot(self):
         self.stub("apt-get", (
