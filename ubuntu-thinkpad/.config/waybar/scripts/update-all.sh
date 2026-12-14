@@ -63,6 +63,7 @@ finish() {
     local rc=$?
     trap - EXIT
     [[ -n $WORKDIR ]] && rm -rf -- "$WORKDIR"
+    exec 9>&-
     if (( ! dry_run )); then
         local pid
         while read -r pid; do
@@ -138,6 +139,7 @@ collect_counts() {
 
 check_other_updaters() {
     local found=0 name line
+    local widget_poll='^[0-9]+[[:space:]]+([^[:space:]]*/)?apt-get -s --with-new-pkgs upgrade$'
     if command -v fuser >/dev/null 2>&1 && fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; then
         err "DPKG database lock is held: /var/lib/dpkg/lock-frontend"
         found=1
@@ -147,6 +149,10 @@ check_other_updaters() {
     for name in apt-get apt dpkg aptitude synaptic; do
         while IFS= read -r line; do
             [[ -n $line ]] || continue
+            # The Waybar count uses a read-only APT simulation, not an upgrade.
+            if [[ $name == apt-get && $line =~ $widget_poll ]]; then
+                continue
+            fi
             err "Another updater is running: $line"
             found=1
         done < <(pgrep -a -x "$name" 2>/dev/null || true)

@@ -1,8 +1,11 @@
 import json
 import os
 from pathlib import Path
+import pty
+import select
 import subprocess
 import tempfile
+import time
 import unittest
 
 
@@ -97,12 +100,48 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual((self.root / "calls").read_text().splitlines(), ["-v"])
 
     def test_updater_busy_aborts(self):
-        self.stub("pgrep", 'case "$*" in *apt-get*|*dpkg*) echo "4242 apt-get -s upgrade" ;; *) exit 1 ;; esac')
+        self.stub("pgrep", 'case "$*" in *apt-get*) printf "%s\\n" "4241 apt-get -s --with-new-pkgs upgrade" "4242 apt-get --with-new-pkgs upgrade" ;; *) exit 1 ;; esac')
         self.stub("apt-get", 'printf "%s\\n" "$*" >> "$CALLS"')
         result = self.run_script("update-all.sh")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Another updater is running", result.stderr)
+        self.assertIn("Another updater is running: 4242 apt-get --with-new-pkgs upgrade", result.stderr)
+        self.assertNotIn("Another updater is running: 4241", result.stderr)
         self.assertFalse((self.root / "calls").exists())
+
+    def test_widget_simulation_does_not_block_dry_run(self):
+        self.stub("pgrep", 'case "$*" in *apt-get*) echo "4242 /usr/bin/apt-get -s --with-new-pkgs upgrade" ;; *) exit 1 ;; esac')
+        self.stub("apt-get", "exit 0")
+        result = self.run_script("update-all.sh", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("skipped (dry-run)", result.stdout)
+        self.assertFalse((self.root / "calls").exists())
+
+    def test_completed_workflow_releases_lock_before_terminal_pause(self):
+        self.stub("apt-get", "exit 0")
+        master, slave = pty.openpty()
+        try:
+            with subprocess.Popen(
+                ["bash", str(SCRIPTS / "update-all.sh"), "--dry-run"],
+                env=dict(self.env, UPDATE_ALL_NO_PAUSE="0"),
+                stdin=slave, stdout=slave, stderr=slave,
+            ) as workflow:
+                try:
+                    output = bytearray()
+                    deadline = time.monotonic() + 10
+                    while b"Press any key to close..." not in output:
+                        ready, _, _ = select.select([master], [], [], max(0, deadline - time.monotonic()))
+                        self.assertTrue(ready, output.decode(errors="replace"))
+                        output.extend(os.read(master, 4096))
+                    result = self.run_script("update-all.sh", "--dry-run")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    os.write(master, b"x\n")
+                    self.assertEqual(workflow.wait(timeout=5), 0)
+                finally:
+                    if workflow.poll() is None:
+                        workflow.terminate()
+        finally:
+            os.close(slave)
+            os.close(master)
 
     def test_idle_packagekit_does_not_block_dry_run(self):
         self.stub("pgrep", 'case "$*" in *packagekitd*) echo "4242 packagekitd" ;; *) exit 1 ;; esac')

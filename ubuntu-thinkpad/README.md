@@ -15,6 +15,11 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+- APT widget follow-up, `2026-12-14`: installed an updater preflight fix
+  for the widget's concurrent read-only APT poll. Actual APT upgrades
+  and the DPKG lock still block the workflow. The updater now releases
+  its own lock before the terminal's close prompt. Verified 19 updater
+  tests and a live dry-run during a widget poll; no packages were installed.
 - Last full sync: `2026-12-14`; Ubuntu fast-forwarded from `28412f6` to
   `187c99e`. Deployed the Waybar workspace icon rule and both APT widget
   scripts. Workspace icons now use the app class for editors and file
