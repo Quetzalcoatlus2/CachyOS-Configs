@@ -142,7 +142,9 @@ check_other_updaters() {
         err "DPKG database lock is held: /var/lib/dpkg/lock-frontend"
         found=1
     fi
-    for name in apt-get apt dpkg unattended-upgrade aptitude synaptic packagekitd; do
+    # PackageKit and unattended-upgrade's shutdown helper can be idle;
+    # their actual DPKG work is covered by the lock check and dpkg.
+    for name in apt-get apt dpkg aptitude synaptic; do
         while IFS= read -r line; do
             [[ -n $line ]] || continue
             err "Another updater is running: $line"
@@ -668,12 +670,6 @@ print_summary() {
     fi
 }
 
-# Start the initial simulation now so it overlaps the banner; counted after.
-run_simulation "$WORKDIR/initial.out" &
-SIM_PID=$!
-
-show_banner
-
 export EDITOR="${EDITOR:-micro}"
 export VISUAL="${VISUAL:-$EDITOR}"
 
@@ -687,13 +683,17 @@ printf 'Ubuntu package updates\nPrivate builds, Snap and Flatpak are not include
 
 section "Updater check"
 if ! check_other_updaters; then
-    wait "$SIM_PID" 2>/dev/null
     UPGRADE_STATUS="not started (updater busy)"
     ERRORS+=("Workflow aborted because another updater is running.")
     print_summary
     exit 1
 fi
 ok "No other updater is running."
+
+# Check first so the workflow cannot mistake its own simulation for a competing updater.
+run_simulation "$WORKDIR/initial.out" &
+SIM_PID=$!
+show_banner
 
 section "Available updates"
 wait "$SIM_PID"

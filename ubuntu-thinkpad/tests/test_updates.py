@@ -21,7 +21,9 @@ class UpdateTests(unittest.TestCase):
             UPDATE_ALL_NO_BANNER="1",
             CALLS=str(self.root / "calls"),
             XDG_STATE_HOME=str(self.root / "state"),
+            XDG_RUNTIME_DIR=str(self.root),
         )
+        self.stub("fuser", "exit 1")
         self.stub("pgrep", "exit 1")
         self.stub("sudo", 'printf "%s\\n" "$*" >> "$CALLS"\nexit "${SUDO_RC:-0}"')
         self.stub("notify-send", 'printf "NOTIFY: %s\\n" "$*" >> "$CALLS"')
@@ -96,10 +98,17 @@ class UpdateTests(unittest.TestCase):
 
     def test_updater_busy_aborts(self):
         self.stub("pgrep", 'case "$*" in *apt-get*|*dpkg*) echo "4242 apt-get -s upgrade" ;; *) exit 1 ;; esac')
+        self.stub("apt-get", 'printf "%s\\n" "$*" >> "$CALLS"')
         result = self.run_script("update-all.sh")
         self.assertEqual(result.returncode, 1)
         self.assertIn("Another updater is running", result.stderr)
         self.assertFalse((self.root / "calls").exists())
+
+    def test_idle_packagekit_does_not_block_dry_run(self):
+        self.stub("pgrep", 'case "$*" in *packagekitd*) echo "4242 packagekitd" ;; *) exit 1 ;; esac')
+        self.stub("apt-get", "exit 0")
+        result = self.run_script("update-all.sh", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_security_and_keptback_listed(self):
         self.stub("apt-get", (

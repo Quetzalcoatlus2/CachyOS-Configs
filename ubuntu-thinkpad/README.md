@@ -15,7 +15,22 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
-- Last full sync: `2026-12-11`; Ubuntu fast-forwarded from `0fb71a0` to
+- Last full sync: `2026-12-14`; Ubuntu fast-forwarded from `28412f6` to
+  `187c99e`. Deployed the Waybar workspace icon rule and both APT widget
+  scripts. Workspace icons now use the app class for editors and file
+  managers even when their titles contain “Simulink.” The MATLAB-specific
+  rule remains. Kept only one tooltip timestamp and moved the updater
+  preflight before its own APT simulation. An idle PackageKit daemon no
+  longer blocks the workflow; the DPKG lock and competing APT processes
+  are still checked. The real dry-run and all 33 Ubuntu tests passed;
+  no packages were installed. One Waybar process is live, and before/after
+  screenshots confirmed the bar settles at 1920×19. `sync.sh check` still
+  reports 66 of 74 paths matching with the previously documented exceptions.
+  CachyOS network, qBittorrent, system findings and CI changes required no
+  Ubuntu deployment. Kept Pinta because no `swappy` candidate is listed;
+  did not publish local OBS or pavucontrol state. The running Sway session
+  still needs a fresh login to load the Dec 11 fix.
+- Previous full sync: `2026-12-11`; Ubuntu fast-forwarded from `0fb71a0` to
   `55843cf`. Deployed the Ubuntu activity overview, media idle inhibitor,
   Simulink tile helper, Waybar config/CSS and audio/disk/network/APT scripts,
   and Sway launcher. Waybar reloaded in place with one process; before/after
@@ -372,8 +387,8 @@ record completion in a normal bullet.
   less, `.dpkg-old` restore with timestamped backup, prompted restart of
   affected *user* services only (system units stay report-only), and widget
   last-checked timestamps. Interactive paths pty-harness-tested (conffile
-  restore and a real transient user-service restart). Ubuntu action: deploy
-  `update-all.sh` and `updates.sh`.
+  restore and a real transient user-service restart). Both scripts deployed
+  on `2026-12-14` with the adaptations noted above.
 - Workspace icon bugfix: `2026-12-10`; the merged rewrite map imported
   CachyOS's standalone `title<.*Simulink.*>` rule, which (title rules
   outrank class rules) turned every VSCode/Thunar/terminal window with
@@ -381,7 +396,7 @@ record completion in a normal bullet.
   `class<MATLAB.*> title<.*Simulink.*>` rule still icons real Simulink
   windows. Reproduced and verified with a harness built from Waybar's own
   RegexCollection (VSCode→💻, Thunar→📁 with simulink titles; MATLAB
-  Simulink→📈). Ubuntu action: deploy the Waybar config (one-line removal).
+  Simulink→📈). Ubuntu deployed the Waybar config on `2026-12-14`.
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with
