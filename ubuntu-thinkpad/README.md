@@ -445,6 +445,30 @@ record completion in a normal bullet.
   (`charge_control_*`/conservation) interface exists on the CachyOS battery,
   so there is no threshold to enable. Last btrfs scrub (2026-12-02) clean;
   all 12 timers scheduled. No deployments required.
+- Audit 22 (network/security + workflows rotation): `2026-12-15` (third
+  pass); no new commits either side. Tracked-vs-runtime sysctl compare:
+  every key matches except the two documented ones — `vm.swappiness`
+  (180 tracked vs 150 runtime, setter unknown, left as documented in the
+  main README) and `net.core.default_qdisc` (`cake` in
+  `99-cachyos-laptop.conf` overridden by design to `fq` in the
+  later-sorting `99-zz-congestion.conf`; CAKE is applied per-interface by
+  the NM dispatcher). Effective journald caps confirmed 256M/64M, coredump
+  `MaxUse=500M` tracked and effective with zero coredumps, kernel taint 0,
+  sshd disabled/inactive. `/etc/sudoers.d/` is unreadable unprivileged
+  (expected; prior polkit hash-verifications stand) and sudo correctly
+  requires a password — not attempted while the user is away. All user
+  services running are stock session plumbing; no autostart entries exist
+  (sway execs cover startup). `fwupdmgr get-devices` enumerates fine.
+  Found unrecorded: Secure Boot is disabled (see PENDING below). No
+  deployments required.
+- PENDING(cachyos, optional): Secure Boot is disabled (`bootctl status`
+  reports `Secure Boot: disabled`, TPM2 support yes, loader Limine
+  12.11.3; measured 2026-12-15, previously unrecorded). Enabling it with
+  Limine means signing the boot chain / MOK enrollment — a bootloader
+  policy change that needs an explicit user choice and current
+  Limine/CachyOS documentation, not a blind toggle; a botched enrollment
+  can lock the machine out of boot. LUKS at rest is unaffected either
+  way. Delete when enabled or consciously accepted as-is.
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with
