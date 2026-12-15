@@ -409,6 +409,22 @@ record completion in a normal bullet.
   windows. Reproduced and verified with a harness built from Waybar's own
   RegexCollection (VSCode→💻, Thunar→📁 with simulink titles; MATLAB
   Simulink→📈). Ubuntu deployed the Waybar config on `2026-12-14`.
+- Audit 20 (fresh pass): `2026-12-15`; pulled Ubuntu commits
+  `f8c7e38`..`5f8d19e` (updater preflight and session-restart fixes,
+  `updates.sh` tweak) — deployed by the Ubuntu agent on that host; from
+  CachyOS this pull is no-impact (Ubuntu paths only). Tests re-run locally
+  on CachyOS: 16 battery-sleep + 20 update tests OK, shellcheck/pyflakes
+  clean, upstream CI green. CachyOS Disk rotation: cleared the regrown paru
+  clone cache (979 MB, regenerable; verified neither paru nor makepkg was
+  running first). `paccache` dry-run shows 47 candidates (710 MiB) but
+  `paccache.timer` (ran 2026-12-14, next 2026-12-21) owns retention, so no
+  manual run. `pacman -Qk` non-clean entries are all unreadable-by-user
+  paths (amd-ucode image, bind zones, nfs statd). No Ubuntu deployment
+  required by this pass.
+- PENDING(cachyos, optional): battery wear measured `2026-12-15` at
+  20.43 Wh full / 35 Wh design (58%). No agent action; replace the battery
+  only if runtime is now insufficient. Delete this bullet when replaced or
+  accepted as-is.
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with

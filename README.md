@@ -246,3 +246,21 @@ while the swapfile (12G) and resume offset are verified correct, so
 hibernate should be retested from a clean session; lid-close
 suspend-then-hibernate under similar load will wake back instead of
 hibernating.
+
+Fresh pass 2026-12-15: no failed units (system or user), no coredumps, no
+orphan packages, zero live drift; overnight journal is only the known
+amdgpu reg-write noise plus one graceful USB-audio disconnect. `pacman -Qk`
+non-clean entries remain unreadable-by-user paths only (amd-ucode image,
+bind zones, the 0700 rpcuser nfs statd directory). The paru clone cache had
+regrown to 979 MB and was cleared after verifying paru/makepkg were not
+running; `paccache` shows 47 retention candidates (710 MiB) that the weekly
+`paccache.timer` owns (last run 2026-12-14), and Brave's cache stays left to
+the browser. Battery wear measured 20.43 Wh / 35 Wh design (58%) — recorded
+as an optional PENDING in the Ubuntu ledger (replace only if runtime is now
+insufficient). Preserved invariants re-verified live: swayidle 3600/3900
+with before-sleep lock, media-idle inhibitor holding `idle`, resume offset
+3337964 on the cmdline with a 12G swapfile, DNSOverTLS=opportunistic with
+LLMNR off, BBR/fq active, VAAPI profiles present, journal at 61 MB under
+the 256M cap. The untracked `~/.config/paru/paru.conf.bak` (2026-10-24, an
+older copy missing the `Devel`/`UpgradeMenu` lines) was left alone as a
+user file, not a cache.
