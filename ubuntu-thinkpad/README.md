@@ -425,6 +425,26 @@ record completion in a normal bullet.
   20.43 Wh full / 35 Wh design (58%). No agent action; replace the battery
   only if runtime is now insufficient. Delete this bullet when replaced or
   accepted as-is.
+- Audit 21 (performance/memory/parity rotation): `2026-12-15` (second
+  pass); no new commits either side. Spawn inventory: every sub-5s Waybar
+  module on both hosts is a built-in (temperature/cpu/memory at 2 s) or a
+  continuous emitter (calendar/network-traffic/netspeed, all parent-watched);
+  the only exec-per-interval spawns are `audio-output.sh` (5 s, both hosts)
+  and Ubuntu `memory.sh` (2 s: one awk on `/proc/meminfo`, measured ~16 ms
+  per spawn ≈ 0.5 s CPU/min — an emitter conversion is not warranted).
+  `custom/network`'s `min-length/max-length 47` is the pre-audit baseline
+  restored by the compact-layout revert `c939f00`, not rejected padding.
+  Memory: unique custom-stack PSS ≈ 30 MB total (Waybar 20 MB) plus sway
+  at 24 MB RSS (its smaps_rollup is unreadable unprivileged) — two orders
+  below Brave/agent processes, nothing to restructure. Waybar module diff:
+  the only asymmetries are equivalent pairs (`custom/calendar`↔
+  `custom/clock` same script, `custom/network`↔`custom/netspeed` both
+  continuous emitters, built-in `memory`/`disk`↔ Ubuntu script versions) —
+  host-justified, no missing function. All script paths referenced from
+  both hosts' sway/Waybar configs exist in repo and live. No charge-limit
+  (`charge_control_*`/conservation) interface exists on the CachyOS battery,
+  so there is no threshold to enable. Last btrfs scrub (2026-12-02) clean;
+  all 12 timers scheduled. No deployments required.
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with
