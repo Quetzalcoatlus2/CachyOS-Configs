@@ -469,6 +469,19 @@ record completion in a normal bullet.
   Limine/CachyOS documentation, not a blind toggle; a botched enrollment
   can lock the machine out of boot. LUKS at rest is unaffected either
   way. Delete when enabled or consciously accepted as-is.
+- Audit 23 (broken/journal rotation): `2026-12-15` (fourth pass); no new
+  commits, still zero drift and no failed units. Journal warning/error
+  clusters since boot are all previously-known and benign: amdgpu
+  reg-write chatter (192/day), wpa_supplicant multicast/PKCS11 notices,
+  systemd-sleep battery discharge-rate "ignoring" line and the recorded
+  suspend/hibernate test artifacts, USB-audio disconnect, stock
+  dbus-broker "service file not named after D-Bus name" notices for
+  mako/Thunar/Tumbler, and five `60-ioschedulers.rules` partition-device
+  messages from the boot taken 2026-12-04 — before the TEST-guarded rule
+  was installed, so the next boot is expected clean (scheduler confirmed
+  `[adios]` on `nvme0n1`). Project knowledge todo updated to reflect the
+  current ledger PENDING list and optional CachyOS items. No deployments
+  required.
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with
