@@ -4,4 +4,5 @@ if [ "${EDGE_ENABLE_GPU:-0}" = 1 ]; then
 	exec /usr/bin/microsoft-edge-stable "$@"
 fi
 
-exec /usr/bin/microsoft-edge-stable --disable-gpu "$@"
+exec /usr/bin/microsoft-edge-stable --disable-gpu \
+    --disable-accelerated-video-decode --disable-accelerated-video-encode "$@"

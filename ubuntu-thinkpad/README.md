@@ -15,6 +15,14 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+- `2026-12-15`: pulled through `935b80b` (handoff documentation only).
+  The Dec 8 Intel hang recurred on BIOS 1.21 with PSR already off and
+  the latest offered Jammy HWE kernel and firmware. The first forcewake
+  timeout preceded the Edge fence timeout by 20 seconds; GT0 stopped
+  responding, the rcs0 heartbeat stopped, and GuC reinitialization failed
+  during recovery. This identifies a graphics driver/device hang, not
+  which component triggered it. No kernel or firmware parameters changed.
+  Keep raw crash dumps and corporate logs off this repository.
 - APT restart safety, `2026-12-14`: the user D-Bus service was stopped
   during the old per-service restart flow, immediately before the session
   ended. The updater now automatically restarts only affected Tracker
@@ -186,11 +194,8 @@ record completion in a normal bullet.
   `7cbc07ccd6d5a8a44c31fcb339206629d273c5a2` is installed in the private
   prefix. The previous binary was backed up locally. Future crash captures
   include process mappings to resolve private-loader frames.
-- PENDING(ubuntu, verify): at a convenient break, log out and log back into
-  Sway (DisplayLink) so the installed build takes over. Run
-  `swaymsg -t get_version` and confirm the Dec 11 build; monitor normal X11
-  application and VPN use for recurrence. The Dec 11 running session was
-  deliberately left on the prior build. Added 2026-12-11.
+- `2026-12-15`: `swaymsg -t get_version` confirmed the Dec 11 Sway build
+  is running. The Intel hang below is separate from XWayland teardown.
 - Freeze investigation on `2026-12-08`: the prior graphical boot stopped
   recording at 11:06:34, Sway's debugger capture ended at 11:05:47 without a
   compositor signal or assertion backtrace, and the new kernel boot began at
@@ -203,21 +208,23 @@ record completion in a normal bullet.
   the logout above is not evidence of another GPU freeze. No boot, kernel or
   firmware settings were changed. Temperatures reached 99–103 °C under load
   during diagnosis, but no link to the Dec 8 GPU hang was established.
-- Edge GPU mitigation: the Sway shortcut and both Edge desktop IDs now
-  launch `.local/bin/microsoft-edge-stable` with `--disable-gpu`. On
-  `2026-12-11` the default `com.microsoft.Edge.desktop` previously bypassed
-  the wrapper; GLib now resolves HTTPS to the local override. The open Edge
-  process still lacks the flag. PWAs and direct vendor launches can bypass
-  desktop overrides. Other applications keep hardware acceleration.
-  `EDGE_ENABLE_GPU=1` remains available for a one-off diagnostic launch.
-- PENDING(ubuntu, verify): fully exit Edge and reopen it via the Sway shortcut
-  or an ordinary HTTPS link; check `edge://version` for `--disable-gpu` or
-  `edge://gpu` for software-only rendering. For a PWA that bypasses the
-  wrapper, disable graphics acceleration in Edge's system settings and
-  restart Edge. Monitor normal Meet use on BIOS 1.21. If another freeze
-  requires reboot, inspect `sudo journalctl -k -b -1` for i915, forcewake
-  and GuC errors, and escalate confirmed repeats to IT for a supported
-  graphics stack rather than guessing at driver flags. Added 2026-12-11.
+- Edge mitigation, `2026-12-15`: the captured Edge parent lacked
+  `--disable-gpu`; the replacement GPU process had already recorded three
+  crashes when it reported GL disabled. After reboot the live browser was
+  again using Intel rendering. Both user commands, the Sway shortcut,
+  desktop IDs and the existing local PWA now use the wrapper, which disables
+  GPU rendering and accelerated video encode/decode. Edge may regenerate
+  PWA entries. `EDGE_ENABLE_GPU=1` bypasses only the wrapper flags.
+  In isolated Wayland sessions both the wrapper and Edge's persistent
+  graphics preference independently started Edge with GL disabled, zero
+  recent GPU crashes and no observed Intel rendering/video work at startup.
+  This was not a Meet endurance test or an i915 driver fix.
+- PENDING(ubuntu, verify): in `edge://settings/system`, turn off graphics
+  acceleration, fully quit Edge including PWAs, reopen with Super+Shift+B
+  and check `edge://gpu` for software rendering. This protects new PWA and
+  direct vendor launches too. The live profile was not edited while open.
+  Escalate the recurring failed GPU reset to IT for a supported newer
+  graphics stack and hardware diagnostics. Added 2026-12-15.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate
