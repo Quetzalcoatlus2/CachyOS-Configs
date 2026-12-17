@@ -15,6 +15,7 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+- `2026-12-17`: pulled `bbdbcd2` (Ubuntu-only paths: `.local/bin/microsoft-edge` wrapper, `microsoft-edge-stable` frame-drop flags, ledger). No-impact from CachyOS; shellcheck/pyflakes clean and both test suites pass locally on CachyOS (16 + 20). On CachyOS the daily pass collected the live qBittorrent peer-list column state (`8379040`) and cleared the regrown 2.2 GB paru clone cache after confirming paru/makepkg idle — no Ubuntu deployment required.
 - `2026-12-15`: pulled through `935b80b` (handoff documentation only).
   The Dec 8 Intel hang recurred on BIOS 1.21 with PSR already off and
   the latest offered Jammy HWE kernel and firmware. The first forcewake
