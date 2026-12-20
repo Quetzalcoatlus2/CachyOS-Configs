@@ -302,3 +302,17 @@ LLMNR off, BBR/fq active, VAAPI profiles present, journal at 61 MB under
 the 256M cap. The untracked `~/.config/paru/paru.conf.bak` (2026-10-24, an
 older copy missing the `Devel`/`UpgradeMenu` lines) was left alone as a
 user file, not a cache.
+
+Fresh pass 2026-12-20: after completing the wrapper-target upgrades and
+rebuilding `swayfx-git`, the system is clean — zero wrapper targets,
+`checkupdates` and `paru -Qua`, zero orphans, no `.pacnew`/`.pacsave`, no
+failed system/user units, no coredumps, and no new journal errors. The live
+compositor stack was re-verified (`swaymsg` responds, `ldd` resolves
+`libdisplay-info.so.4` / `libwlroots-0.20.so`, Waybar `bar-0`, swayidle
+3600/3900, PipeWire sink, dotfiles-backup timer); `sync.sh check` exits 0
+with 120/124 live matches and 4 root-only files UNVERIFIED by design.
+Timers are healthy (`paccache`/`fstrim` Mon 00:00, `btrfs-scrub`
+2027-01-02). The only outstanding items are the recorded PENDINGs: reboot
+to boot `linux-cachyos-rc 7.4.rc7-1` and restore its module tree, Ubuntu
+deployments on the ThinkPad, and the optional TPM2/Secure Boot/hibernate/
+battery/`scenefx-git` decisions.

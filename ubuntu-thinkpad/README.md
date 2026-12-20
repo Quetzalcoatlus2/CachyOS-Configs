@@ -496,7 +496,27 @@ record completion in a normal bullet.
   Either switch to the maintained repo packages (`sudo pacman -S swayfx
   scenefx`, which replaces the git pair) or patch the PKGBUILD depends to
   `libwlroots-0.20.so` and provides to `libscenefx-0.5.so=libscenefx-0.5.so-64`.
-  Added 2026-12-20 after repairing the installed package metadata.
+  Added 2026-12-20 after repairing the installed package metadata. Note:
+  `swayfx-git` was rebuilt 2026-12-20 against `wlroots0.20 0.20.3-2` /
+  `libdisplay-info 0.4.0-1` (upstream HEAD r7167.4bc2e5f8-1, linking
+  `libdisplay-info.so.4`); the AUR `scenefx-git` PKGBUILD is still stale
+  upstream (`r269`, wlroots 0.19), while the repo carries `swayfx 0.6.1-2`
+  + `scenefx 0.5-1.1`.
+- Audit 25 (fresh pass): `2026-12-20`; after the incident repairs
+  (wrapper-target upgrades + `swayfx-git` rebuild), zero wrapper targets,
+  `checkupdates`, AUR updates and orphans; no `.pacnew`/`.pacsave`, no
+  failed system/user units, no coredumps, journal clean since 13:55
+  (excluding known amdgpu/dbus-broker/sudo-TTY lines). Live compositor
+  stack verified: `swaymsg -t get_version` responds, `ldd` resolves
+  `libdisplay-info.so.4`/`libwlroots-0.20.so` for `sway`, `libscenefx` and
+  `libwlroots-0.20.so`, Waybar `bar-0`, swayidle 3600/3900 with
+  before-sleep lock, PipeWire sink, dotfiles-backup timer; `sync.sh check`
+  exit 0 (120/124 live matches, 4 root-only UNVERIFIED); timers healthy
+  (`paccache`/`fstrim` Mon 00:00, `btrfs-scrub` 2027-01-02). Remaining
+  PENDINGs unchanged (Ubuntu deploy of `netspeed.sh`, optional
+  screenshot/private-binary items, CachyOS reboot for rc7, optional
+  TPM2/Secure Boot/hibernate/battery/scenefx). No further actionable items
+  found.
 - Audit 23 (broken/journal rotation): `2026-12-15` (fourth pass); no new
   commits, still zero drift and no failed units. Journal warning/error
   clusters since boot are all previously-known and benign: amdgpu
