@@ -275,9 +275,11 @@ record completion in a normal bullet.
 - Audit 5: `2026-12-10`; remaining scripts reviewed without defects
   (clipboard-history, move-container-workspace, battery-full-notify,
   backup-dotfiles — its snapshot targets exclude secret-bearing dirs).
-  CachyOS live sway binary is swayfx-git (do not remove swayfx-git/
-  scenefx-git/wlroots0.19; they are the running compositor stack, unlike
-  Ubuntu's stock-Sway crash avoidance). The media-inhibitor hold was
+  CachyOS live sway binary is swayfx-git (keep swayfx-git/scenefx-git, the
+  running compositor stack, unlike Ubuntu's stock-Sway crash avoidance;
+  corrected 2026-12-20: both link libwlroots-0.20.so, not 0.19 — the old
+  scenefx-git package metadata was stale and wlroots0.19 was removed after
+  rebuilding scenefx-git with correct deps). The media-inhibitor hold was
   verified live under Brave playback with the new 5-second poll; release
   timing is unchanged logic previously verified. Suspend/hibernate were
   deliberately not retested (would disrupt the live session) — superseded
@@ -477,6 +479,14 @@ record completion in a normal bullet.
   Limine/CachyOS documentation, not a blind toggle; a botched enrollment
   can lock the machine out of boot. LUKS at rest is unaffected either
   way. Delete when enabled or consciously accepted as-is.
+- PENDING(cachyos, optional): if `scenefx-git` is ever explicitly rebuilt
+  via Shelly/paru, the stale AUR PKGBUILD (declares `libwlroots-0.19.so` /
+  `libscenefx-0.4.so` while upstream master builds `libscenefx-0.5.so`
+  against wlroots 0.20) will reintroduce the `libdisplay-info` conflict.
+  Either switch to the maintained repo packages (`sudo pacman -S swayfx
+  scenefx`, which replaces the git pair) or patch the PKGBUILD depends to
+  `libwlroots-0.20.so` and provides to `libscenefx-0.5.so=libscenefx-0.5.so-64`.
+  Added 2026-12-20 after repairing the installed package metadata.
 - Audit 23 (broken/journal rotation): `2026-12-15` (fourth pass); no new
   commits, still zero drift and no failed units. Journal warning/error
   clusters since boot are all previously-known and benign: amdgpu

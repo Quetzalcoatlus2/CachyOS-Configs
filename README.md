@@ -247,6 +247,25 @@ hibernate should be retested from a clean session; lid-close
 suspend-then-hibernate under similar load will wake back instead of
 hibernating.
 
+Update incident 2026-12-20: `update-all` failed resolving `libdisplay-info
+0.4.0` because `wlroots0.19` required `libdisplay-info.so=3-64`, pulled in
+only through stale metadata on the locally built AUR `scenefx-git` package
+(installed r349.40c7188-1 declared `libwlroots-0.19.so` / `libscenefx-0.4.so`
+while the built `libscenefx-0.5.so` actually links `libwlroots-0.20.so` and
+nothing on the system used 0.19). Repacked the same binaries with corrected
+`.PKGINFO` (`libwlroots-0.20.so`, provides `libscenefx-0.5.so=…-64`,
+pkgrel 2), installed it via polkit, removed orphaned `wlroots0.19`, then ran
+the pending 57-package repo upgrade (`systemd 262.3-1`, `zsh 5.9.3`, `foot
+1.29`, `shellcheck 0.12.0-6`, etc.), `paccache -r` (168 old packages, 1.04
+GiB reclaimed), zero orphans, no `.pacnew`, no failed units. The two AUR
+nightly binaries remain pending until the next `update-all` run (they need
+the interactive sudo prompt). Reboot is recommended by the package hook for
+the systemd upgrade but not required immediately. The stale AUR
+`scenefx-git` PKGBUILD still declares wlroots 0.19/0.4, so a future explicit
+Shelly/paru rebuild of `scenefx-git` would reintroduce the conflict unless
+switched to the repo `swayfx`/`scenefx` packages or the AUR PKGBUILD is
+fixed.
+
 Fresh pass 2026-12-15: no failed units (system or user), no coredumps, no
 orphan packages, zero live drift; overnight journal is only the known
 amdgpu reg-write noise plus one graceful USB-audio disconnect. `pacman -Qk`
