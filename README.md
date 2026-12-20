@@ -147,15 +147,18 @@ The long-running helpers are sized for a full session, not a benchmark:
   unchanged.
 - `custom/network` is also a continuous emitter (no `interval`): one bash
   process prints a JSON line per second and exits when Waybar goes away,
-  instead of respawning the script 60 times a minute. CPU/memory/temperature
-  poll at 2 seconds, disk at 30, battery at 10, and the update check at 1
-  hour. The ThinkPad `custom/netspeed` helper likewise
-  loops itself at 1 second and reads the default route from `/proc/net/route`
-  and parses `iw` output in pure shell, avoiding per-second forks (measured
-  0.72 s → 0.20 s CPU per 10 s on the CachyOS host). The ThinkPad now uses
-  Waybar's built-in `memory`/`disk` modules like CachyOS instead of the old
-  `memory.sh`/`disk.sh` scripts, removing the 2-second `sh`+`awk` spawn and
-  the 30-second `df` pair.
+  instead of respawning the script 60 times a minute. Its rate formatter uses
+  `printf -v` to avoid two command-substitution forks per second, and its
+  refresh-only `iw` metadata parsing is pure Bash rather than two `awk` calls;
+  isolated CPU fell from 0.52% to 0.37% of one core over 60 seconds. CPU/memory/
+  temperature poll at 2 seconds, disk at 30, battery at 10, and the update
+  check at 1 hour. The ThinkPad `custom/netspeed` helper likewise loops itself
+  at 1 second and reads the default route from `/proc/net/route` and parses
+  `iw` output in pure shell, avoiding per-second forks (measured 0.72 s →
+  0.20 s CPU per 10 s on the CachyOS host). The ThinkPad now uses Waybar's
+  built-in `memory`/`disk` modules like CachyOS instead of the old `memory.sh`/
+  `disk.sh` scripts, removing the 2-second `sh`+`awk` spawn and the 30-second
+  `df` pair.
 
 On the Ryzen host these changes, together with the event-driven notifications
 module and static warning colors below, brought the Waybar process tree from
@@ -209,14 +212,12 @@ the browser's own clearing, and the three downloaded videos in `~/Downloads`
 (118 GB) are user data and were not touched.
 
 Memory footprint, measured 2026-12-10: all persistent custom processes
-together are only ~95 MB PSS (Waybar 45 MB, calendar 12 MB, autotiling 6 MB,
-mako 2 MB, media daemon and watchers ~1 MB), and the remaining per-run script
-spawns (audio-output) peak at ~12 MB for milliseconds; network-traffic is a
-continuous process since the emitter conversion, so it no longer spawns.
-Brave and the agent apps dominate RAM by two orders of magnitude, so no
-script restructuring is warranted; the media-idle poll and the notification
-count poll were relaxed from 2 s to 5 s to cut spawn churn (the idle timeout
-is one hour, so detection latency is irrelevant). The calendar stays a
+together were only ~95 MB PSS (Waybar 45 MB, calendar 12 MB, autotiling 6 MB,
+mako 2 MB, media daemon and watchers ~1 MB). Continuous emitters replaced the
+repeated audio-output and network-traffic process spawns; subsequent audio and
+notification emitters each measured 0.00% idle CPU. The notification poll was
+replaced by D-Bus events on 2026-12-20; `media-idle-inhibit.sh` remains a
+5-second poll with external calls bounded by `timeout`. The calendar stays a
 single continuous process (~14 MB RSS); `python3 -S`/arena tuning measured
 under 0.2 MB and was not applied. The `backup` branch holds
 automated snapshots of selected live configs (last snapshot 2026-12-08) and
