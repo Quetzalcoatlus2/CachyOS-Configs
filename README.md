@@ -331,7 +331,7 @@ failed system/user units, no coredumps, and no new journal errors. The live
 compositor stack was re-verified (`swaymsg` responds, `ldd` resolves
 `libdisplay-info.so.4` / `libwlroots-0.20.so`, Waybar `bar-0`, swayidle
 3600/3900, PipeWire sink, dotfiles-backup timer); `sync.sh check` exits 0
-with 120/124 live matches and 4 root-only files UNVERIFIED by design.
+with 121/125 live matches and 4 root-only files UNVERIFIED by design.
 Timers are healthy (`paccache`/`fstrim` Mon 00:00, `btrfs-scrub`
 2027-01-02). The only outstanding items are the recorded PENDINGs: reboot
 to boot `linux-cachyos-rc 7.4.rc7-1` and restore its module tree, Ubuntu
@@ -368,5 +368,9 @@ coalescing bursts, re-emitting only on count changes, refreshing every 30 s,
 and falling back to 5-second polling if `dbus-monitor` fails. Output is
 byte-identical; notify, dismiss, restore, expiry, fallback, parent-exit and
 TERM cleanup tests passed, and the live Waybar tree (bar plus emitters and
-monitors) measured ~1.1% of one core over 20 s. Ubuntu deployment is recorded
-as a PENDING bullet; shellcheck, pyflakes and both unit-test suites pass.
+monitors) measured ~1.1% of one core over 20 s. A final CachyOS-only
+`custom/network` pass removed two per-second rate-formatting subshells and two
+refresh-only `awk` parses; isolated CPU fell from 0.52% to 0.37% of one core
+in a 60-second comparison, with output/parser parity verified and the live
+script redeployed. Ubuntu deployment is recorded as a PENDING bullet;
+shellcheck, pyflakes and both unit-test suites pass.
