@@ -3,19 +3,21 @@
 STATE_FILE="${XDG_RUNTIME_DIR:-/dev/shm}/waybar_net_state"
 META_FILE="${XDG_RUNTIME_DIR:-/dev/shm}/waybar_net_meta"
 
+# Set the named variable to the formatted rate. Using printf -v avoids a
+# command-substitution subshell for each rate; this runs twice per second.
 format_rate() {
-    local bps=$1
+    local bps=$2
     if (( bps < 1024 )); then
-        printf "%dB" "$bps"
+        printf -v "$1" "%dB" "$bps"
     elif (( bps < 1048576 )); then
         local kb=$(( bps * 10 / 1024 ))
-        printf "%d.%dKB" $(( kb / 10 )) $(( kb % 10 ))
+        printf -v "$1" "%d.%dKB" $(( kb / 10 )) $(( kb % 10 ))
     elif (( bps < 1073741824 )); then
         local mb=$(( bps * 10 / 1048576 ))
-        printf "%d.%dMB" $(( mb / 10 )) $(( mb % 10 ))
+        printf -v "$1" "%d.%dMB" $(( mb / 10 )) $(( mb % 10 ))
     else
         local gb=$(( bps * 10 / 1073741824 ))
-        printf "%d.%dGB" $(( gb / 10 )) $(( gb % 10 ))
+        printf -v "$1" "%d.%dGB" $(( gb / 10 )) $(( gb % 10 ))
     fi
 }
 
@@ -107,7 +109,10 @@ while true; do
                 ssid=${ssid//\"/\\\"}
             fi
             wifi_info=$(iw dev "$iface" info 2>/dev/null)
-            read -r chan freq < <(awk '/channel/ {c=$2; f=$3; gsub(/[()]/,"",f); print c, f; exit}' <<< "$wifi_info")
+            if [[ "$wifi_info" =~ channel[[:space:]]+([0-9]+)[[:space:]]+\(([0-9]+)[[:space:]]*MHz ]]; then
+                chan="${BASH_REMATCH[1]}"
+                freq="${BASH_REMATCH[2]}"
+            fi
             if [[ -n "$freq" ]]; then
                 if (( freq >= 5925 )); then
                     band="6 GHz"
@@ -118,8 +123,12 @@ while true; do
                 fi
             fi
             link_info=$(iw dev "$iface" link 2>/dev/null)
-            rate=$(awk '/rx bitrate:/ {print $3 " " $4; exit}' <<< "$link_info")
-            bssid=$(awk '/Connected to/ {print $3; exit}' <<< "$link_info")
+            if [[ "$link_info" =~ rx[[:space:]]bitrate:[[:space:]]+([^[:space:]]+[[:space:]]+[^[:space:]]+) ]]; then
+                rate="${BASH_REMATCH[1]}"
+            fi
+            if [[ "$link_info" =~ Connected[[:space:]]to[[:space:]]+([^[:space:]]+) ]]; then
+                bssid="${BASH_REMATCH[1]}"
+            fi
         fi
         printf "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" "$chan" "$freq" "$band" "$rate" "$bssid" > "$META_FILE"
     fi
@@ -145,8 +154,10 @@ while true; do
     fi
     printf "%s %s %s %s\n" "$iface" "$now_cs" "$rx_bytes" "$tx_bytes" > "$STATE_FILE"
 
-    down_str=$(format_rate "$down_rate")
-    up_str=$(format_rate "$up_rate")
+    down_str=""
+    up_str=""
+    format_rate down_str "$down_rate"
+    format_rate up_str "$up_rate"
 
     if [[ -d "/sys/class/net/$iface/wireless" ]]; then
         signal=0
