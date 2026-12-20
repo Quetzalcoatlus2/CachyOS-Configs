@@ -259,7 +259,20 @@ nothing on the system used 0.19). Repacked the same binaries with corrected
 pkgrel 2), installed it via polkit, removed orphaned `wlroots0.19`, then ran
 the pending 57-package repo upgrade (`systemd 262.3-1`, `zsh 5.9.3`, `foot
 1.29`, `shellcheck 0.12.0-6`, etc.), `paccache -r` (168 old packages, 1.04
-GiB reclaimed), zero orphans, no `.pacnew`, no failed units. The user's next
+GiB reclaimed), zero orphans, no `.pacnew`, no failed units. That first
+`pkexec pacman -Syu` bypassed the `/usr/local/bin/pacman` (`pacman-filtered`)
+wrapper because pkexec's PATH lacks `/usr/local/bin`, leaving the wrapper's
+5 explicit newest-across-repos targets pending (which `checkupdates` does not
+show). Re-ran the wrapper explicitly (`pkexec /usr/local/bin/pacman -Syu`):
+`krb5 1.22.5-1` and `pam 1.7.4-1` (core-testing), `llvm-libs 23.1.7-4`
+(extra-testing), `libdisplay-info 0.4.0-1` and `wlroots0.20 0.20.3-2`
+(promoted to extra). Because `swayfx-git` linked `libdisplay-info.so.3`, it
+was rebuilt against the new libs to upstream HEAD `r7167.4bc2e5f8-1` (0.6.2)
+with temporary makedepends (`meson`/`ninja`/`scdoc`, removed afterwards);
+`ldd` shows `libdisplay-info.so.4` / `libwlroots-0.20.so`, `sync.sh check`
+validates the config, and wrapper-target analysis, `checkupdates` and
+`paru -Qua` all report 0. When applying upgrades via polkit, invoke
+`/usr/local/bin/pacman` explicitly so the wrapper runs. The user's next
 `update-all` run installed both AUR nightly binaries (`firefox-nightly-bin
 164.0a1.20261219.213407-1`, `visual-studio-code-insiders-bin 1797639372-1`);
 `checkupdates` and `paru -Qua` now report zero pending. The regrown 964 MB
