@@ -32,9 +32,15 @@ record completion in a normal bullet.
   critical/danger, pending-updates and notification pulses are unchanged.
   Unused `pulse-warning`/`pulse-full` keyframes and Ubuntu's dead `blink`
   animation were removed; live Waybar CPU dropped from ~10.0% to ~1.45% of
-  one core. Ubuntu action: deploy the Waybar files and reload Waybar as in
-  the PENDING bullet below (and deploy the optimized `netspeed.sh` from the
-  entry above).
+  one core. A further check found the notifications poll was the next largest
+  helper cost (`makoctl list` ~15.8 ms + `jq` ~14.1 ms every 5 s ≈ 0.6% of
+  one core), so `custom/notifications` is now a continuous emitter
+  (`notifications.sh`) following mako's D-Bus traffic (Notify/close/restore
+  and `fr.emersion.Mako` control calls, ignoring its own ListNotifications),
+  with 30 s safety refresh and 5 s polling fallback; live Waybar plus helpers
+  measured ~1.1% of one core over 20 s. Ubuntu action: deploy the Waybar
+  files and reload Waybar as in the PENDING bullet below (and deploy the
+  optimized `netspeed.sh` from the entry above).
 - `2026-12-20`: CachyOS `netspeed.sh` parity pass (Ubuntu-only path). The
   ThinkPad helper now reads the default route/gateway from `/proc/net/route`
   and parses `iw link`/`iw dev info` in pure shell, removing per-second
@@ -291,10 +297,11 @@ record completion in a normal bullet.
 - PENDING(ubuntu, verify): the swayidle resume command runs `sg video -c ".../brightness.sh wake"`; confirm `id` shows the `video` group for this user — if not, `sg` fails without a TTY at resume time and outputs stay powered off after idle. If missing, add the group (`sudo usermod -aG video $USER`, re-login required) or drop the `sg` wrapper if brightnessctl works without it. Added 2026-12-10.
 - PENDING(ubuntu): deploy the 2026-12-20 Waybar changes after `git pull` — from the repository root:
   `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/audio-output.sh ~/.config/waybar/scripts/audio-output.sh`
+  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/notifications.sh ~/.config/waybar/scripts/notifications.sh`
   `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/netspeed.sh ~/.config/waybar/scripts/netspeed.sh`
   `install -m 0644 ubuntu-thinkpad/.config/waybar/config.jsonc ~/.config/waybar/config.jsonc`
   `install -m 0644 ubuntu-thinkpad/.config/waybar/style.css ~/.config/waybar/style.css`
-  then `pkill -USR2 -x waybar` to reload Waybar in place. Verify the bar shows the memory/disk icons and percentages from the built-in modules, and `pgrep -af 'waybar/scripts/audio-output.sh'` shows one persistent process with a `pactl subscribe` child. Optional cleanup of the removed scripts: `rm -f ~/.config/waybar/scripts/memory.sh ~/.config/waybar/scripts/disk.sh`. Added 2026-12-20.
+  then `pkill -USR2 -x waybar` to reload Waybar in place. Verify the bar shows the memory/disk icons and percentages from the built-in modules, `pgrep -af 'waybar/scripts/audio-output.sh'` shows one persistent process with a `pactl subscribe` child, and `pgrep -af 'waybar/scripts/notifications.sh'` shows one persistent process with a `dbus-monitor` child (the notification count should update within ~1 s of a new/dismissed notification; `makoctl` path is auto-detected from `~/.local/bin` then `PATH`). Optional cleanup of the removed scripts: `rm -f ~/.config/waybar/scripts/memory.sh ~/.config/waybar/scripts/disk.sh`. Added 2026-12-20.
 - Audit 4: `2026-12-10`; CachyOS `update-all.sh --dry-run` smoke-tested end-to-end clean (0 updates, kernel matches, no reboot needed), firmware reports no updates, outputs/fonts/login stack verified, and the Ubuntu brightness queue worker and simulink-tile-fix were reviewed without changes. No Ubuntu deployment required beyond the PENDING items above.
 - Waybar compactness revert: `2026-12-10`; the user rejected the audit's padding/`min-length` Waybar changes as too wide and asked for the compact layout back. Both trees are restored to the pre-audit Waybar state (`6a1ee3e`): network `min-length`/`max-length: 47`, unpadded `network-traffic.sh`, original Ubuntu `netspeed.sh` and configs, no `tnum` CSS. Ubuntu action: pull this revert and do not deploy the padded versions from `01e4319`/`290dba7`; the net module may truncate at 100% signal with very large rates — accepted trade-off for compactness.
 - Memory/cleanup audit: `2026-12-10`; persistent custom scripts measure only
@@ -591,6 +598,24 @@ record completion in a normal bullet.
   solid orange memory warning); `sync.sh check` 120/124 match live,
   shellcheck/pyflakes/unit tests pass. Ubuntu deploy is the PENDING bullet
   above (its `style.css` install already picks up this change).
+- Audit 27 (Waybar notifications emitter): `2026-12-20`; the 5-second
+  `custom/notifications` poll cost ~31 ms per run (`makoctl list` 15.8 ms +
+  `jq` 14.1 ms) ≈ 0.6% of one core. Replaced on both hosts by
+  `notifications.sh`, a continuous emitter following mako's D-Bus traffic
+  (`org.freedesktop.Notifications` Notify/NotificationClosed/ActionInvoked
+  and `fr.emersion.Mako` control calls via `dbus-monitor --session
+  eavesdrop='true'`; its own `ListNotifications` ignored), coalescing bursts,
+  deduplicating payloads, with 30 s safety refresh, 5 s polling fallback,
+  parent-exit check and TERM cleanup; makoctl path resolves `~/.local/bin`
+  then `PATH`. Initial output byte-identical; notify, dismiss, restore,
+  expiry, fallback-poll, parent-exit and TERM tests passed; no stray
+  `dbus-monitor` after termination. CachyOS live files deployed with backup
+  and Waybar reloaded via SIGUSR2; live Waybar plus helpers measured ~1.1%
+  of one core over 20 s (Waybar 1.10%, persistent helpers ~0.0% idle), and
+  the bar shows one persistent emitter with a `dbus-monitor` child. Ubuntu
+  deploy is the PENDING bullet above (added `notifications.sh` install and
+  verification). `sync.sh check` 120/124 live matches, shellcheck/pyflakes/
+  unit tests pass.
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with

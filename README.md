@@ -131,6 +131,15 @@ The long-running helpers are sized for a full session, not a benchmark:
   text fallback so older `pactl` versions still work. Steady-state CPU measured
   0.00% over 10 s, versus ~1% of one core when the script (and its two pactl
   plus two jq calls) was respawned every 5 seconds.
+- `custom/notifications` is a continuous emitter (no `interval`;
+  `restart-interval: 5`). It prints the notification count once, then follows
+  mako's D-Bus traffic (new notifications, dismissals, timeouts, restores,
+  and makoctl control calls) and re-emits only when the count changes, with a
+  30-second safety refresh and a 5-second polling fallback if `dbus-monitor`
+  is unavailable or dies. Its own `makoctl list` refresh (`ListNotifications`)
+  is ignored so it cannot retrigger itself. This replaces a 5-second exec
+  poll costing ~31 ms per run (15.8 ms `makoctl` + 14.1 ms `jq`) ≈ 0.6% of
+  one core.
 - `media-idle-inhibit.sh` polls every 5 seconds (each external call under a
   3-second `timeout`, so a stalled D-Bus/PipeWire cannot wedge the loop). One
   `playerctl` call returns every player's status, and a Playing player returns
@@ -138,9 +147,9 @@ The long-running helpers are sized for a full session, not a benchmark:
   unchanged.
 - `custom/network` is also a continuous emitter (no `interval`): one bash
   process prints a JSON line per second and exits when Waybar goes away,
-  instead of respawning the script 60 times a minute. Notifications poll at
-  5 seconds, CPU/memory/temperature at 2, disk at 30, battery at 10, and the
-  update check at 1 hour. The ThinkPad `custom/netspeed` helper likewise
+  instead of respawning the script 60 times a minute. CPU/memory/temperature
+  poll at 2 seconds, disk at 30, battery at 10, and the update check at 1
+  hour. The ThinkPad `custom/netspeed` helper likewise
   loops itself at 1 second and reads the default route from `/proc/net/route`
   and parses `iw` output in pure shell, avoiding per-second forks (measured
   0.72 s → 0.20 s CPU per 10 s on the CachyOS host). The ThinkPad now uses
@@ -148,11 +157,13 @@ The long-running helpers are sized for a full session, not a benchmark:
   `memory.sh`/`disk.sh` scripts, removing the 2-second `sh`+`awk` spawn and
   the 30-second `df` pair.
 
-On the Ryzen host these changes reduced the Waybar process tree from about 20%
-to about 14% of one CPU core in an idle session, and the media daemon from
-about 3.2% to about 1.2%. The bar's own redraw remains the largest part; the
-seconds clock is deliberate. Restart Waybar (Super+Shift+W) after changing the
-calendar script, because a Sway config reload does not restart it.
+On the Ryzen host these changes, together with the event-driven notifications
+module and static warning colors below, brought the Waybar process tree from
+about 20% to about 1.1% of one CPU core in a 20-second idle sample, while
+`media-idle-inhibit.sh` measures about 0.05% with a player active. The bar's
+own redraw remains the largest part; the seconds clock is deliberate. Restart
+Waybar (Super+Shift+W) after changing the calendar script, because a Sway
+config reload does not restart it.
 
 ## Networking
 
@@ -346,5 +357,15 @@ instead (critical, danger, pending-updates and notification pulses are
 unchanged), unused `pulse-warning`/`pulse-full` keyframes and Ubuntu's dead
 `blink` animation were removed, and live Waybar CPU dropped from ~10.0% to
 ~1.45% of one core in a 20 s sample with the layout and orange memory
-warning unchanged. Ubuntu deployment is recorded as a PENDING bullet;
-shellcheck, pyflakes and both unit-test suites pass.
+warning unchanged. A further check found the notifications poll was the next
+largest helper cost: `makoctl list` (~15.8 ms) plus `jq` (~14.1 ms) every 5 s
+is ~31 ms per run ≈ 0.6% of one core. `custom/notifications` is now a
+continuous emitter (`notifications.sh`, no `interval`, `restart-interval: 5`)
+following mako's D-Bus traffic (`Notify`/`NotificationClosed`/`ActionInvoked`
+and `fr.emersion.Mako` control calls, ignoring its own `ListNotifications`),
+coalescing bursts, re-emitting only on count changes, refreshing every 30 s,
+and falling back to 5-second polling if `dbus-monitor` fails. Output is
+byte-identical; notify, dismiss, restore, expiry, fallback, parent-exit and
+TERM cleanup tests passed, and the live Waybar tree (bar plus emitters and
+monitors) measured ~1.1% of one core over 20 s. Ubuntu deployment is recorded
+as a PENDING bullet; shellcheck, pyflakes and both unit-test suites pass.
