@@ -190,7 +190,7 @@
   "custom/audio-output": {
     "exec": "bash $HOME/.config/waybar/scripts/audio-output.sh",
     "return-type": "json",
-    "interval": 5,
+    "restart-interval": 5,
     "tooltip": true,
     "on-click": "GTK_THEME=Adwaita:dark pavucontrol"
   },

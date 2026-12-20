@@ -15,6 +15,17 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+- `2026-12-20` (second pass): Waybar performance/parity pass. Shared
+  `audio-output.sh` is now a continuous emitter: initial JSON line, updates
+  on `pactl subscribe` sink/card/server events (description/port changes
+  only), 30-second safety refresh, and a polling fallback if subscribe dies;
+  output is byte-identical to the old script on the CachyOS host. Ubuntu's
+  `custom/memory` and `custom/disk` were replaced by Waybar's built-in
+  `memory` and `disk` modules with the CachyOS format/states/tooltips; the
+  `memory.sh` and `disk.sh` scripts are deleted and the CSS warning/critical
+  selectors renamed to `#memory`/`#disk`. Ubuntu action: deploy the Waybar
+  files and reload Waybar as in the PENDING bullet below (and deploy the
+  optimized `netspeed.sh` from the entry above).
 - `2026-12-20`: CachyOS `netspeed.sh` parity pass (Ubuntu-only path). The
   ThinkPad helper now reads the default route/gateway from `/proc/net/route`
   and parses `iw link`/`iw dev info` in pure shell, removing per-second
@@ -24,7 +35,10 @@ record completion in a normal bullet.
   suites pass. Measured CPU on the CachyOS host running the script:
   0.72 s → 0.20 s per 10 s wall (7% → 2% of one core). Ubuntu action on
   next pull: deploy `ubuntu-thinkpad/.config/waybar/scripts/netspeed.sh`
-  (`bash sync.sh deploy`; Waybar picks it up on next module restart).
+  (`install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/netspeed.sh
+  ~/.config/waybar/scripts/netspeed.sh`; Waybar picks it up on next module
+  restart). Do not use `bash sync.sh deploy` on Ubuntu: it refuses there
+  because `home/` and `system/` are CachyOS live paths.
 - `2026-12-17`: pulled `bbdbcd2` (Ubuntu-only paths: `.local/bin/microsoft-edge` wrapper, `microsoft-edge-stable` frame-drop flags, ledger). No-impact from CachyOS; shellcheck/pyflakes clean and both test suites pass locally on CachyOS (16 + 20). On CachyOS the daily pass collected the live qBittorrent peer-list column state (`8379040`) and cleared the regrown 2.2 GB paru clone cache after confirming paru/makepkg idle — no Ubuntu deployment required.
 - `2026-12-15`: pulled through `935b80b` (handoff documentation only).
   The Dec 8 Intel hang recurred on BIOS 1.21 with PSR already off and
@@ -266,6 +280,12 @@ record completion in a normal bullet.
 - PENDING(ubuntu): deploy the DNS-over-TLS drop-in — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/resolved.conf.d/dns-over-tls.conf /etc/systemd/resolved.conf.d/dns-over-tls.conf && sudo systemctl restart systemd-resolved`; verify with `resolvectl status` (DNSOverTLS=opportunistic) and `ss -tnp | grep :853`. Falls back to plaintext where 853 is blocked (captive portals). Added 2026-12-10.
 - PENDING(ubuntu): deploy the journald size cap — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/journald.conf.d/50-size-cap.conf /etc/systemd/journald.conf.d/50-size-cap.conf && sudo systemctl restart systemd-journald`; verify with `journalctl --disk-usage`. Added 2026-12-10.
 - PENDING(ubuntu, verify): the swayidle resume command runs `sg video -c ".../brightness.sh wake"`; confirm `id` shows the `video` group for this user — if not, `sg` fails without a TTY at resume time and outputs stay powered off after idle. If missing, add the group (`sudo usermod -aG video $USER`, re-login required) or drop the `sg` wrapper if brightnessctl works without it. Added 2026-12-10.
+- PENDING(ubuntu): deploy the 2026-12-20 Waybar changes after `git pull` — from the repository root:
+  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/audio-output.sh ~/.config/waybar/scripts/audio-output.sh`
+  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/netspeed.sh ~/.config/waybar/scripts/netspeed.sh`
+  `install -m 0644 ubuntu-thinkpad/.config/waybar/config.jsonc ~/.config/waybar/config.jsonc`
+  `install -m 0644 ubuntu-thinkpad/.config/waybar/style.css ~/.config/waybar/style.css`
+  then `pkill -USR2 -x waybar` to reload Waybar in place. Verify the bar shows the memory/disk icons and percentages from the built-in modules, and `pgrep -af 'waybar/scripts/audio-output.sh'` shows one persistent process with a `pactl subscribe` child. Optional cleanup of the removed scripts: `rm -f ~/.config/waybar/scripts/memory.sh ~/.config/waybar/scripts/disk.sh`. Added 2026-12-20.
 - Audit 4: `2026-12-10`; CachyOS `update-all.sh --dry-run` smoke-tested end-to-end clean (0 updates, kernel matches, no reboot needed), firmware reports no updates, outputs/fonts/login stack verified, and the Ubuntu brightness queue worker and simulink-tile-fix were reviewed without changes. No Ubuntu deployment required beyond the PENDING items above.
 - Waybar compactness revert: `2026-12-10`; the user rejected the audit's padding/`min-length` Waybar changes as too wide and asked for the compact layout back. Both trees are restored to the pre-audit Waybar state (`6a1ee3e`): network `min-length`/`max-length: 47`, unpadded `network-traffic.sh`, original Ubuntu `netspeed.sh` and configs, no `tnum` CSS. Ubuntu action: pull this revert and do not deploy the padded versions from `01e4319`/`290dba7`; the net module may truncate at 100% signal with very large rates — accepted trade-off for compactness.
 - Memory/cleanup audit: `2026-12-10`; persistent custom scripts measure only
@@ -540,6 +560,21 @@ record completion in a normal bullet.
   link-rate values matched live, and shellcheck/pyflakes/unit tests pass.
   CPU dropped 0.72 s → 0.20 s per 10 s wall. Ubuntu action: deploy
   `netspeed.sh` on next pull.
+- Audit 26 (performance parity, second pass): `2026-12-20`; converted
+  `audio-output.sh` (both hosts) from a 5-second exec poll to a continuous
+  emitter driven by `pactl subscribe` (filtered to server/sink/card events,
+  deduplicated payloads, 30 s safety refresh, polling fallback, parent-exit
+  check, TERM cleanup). Stub tests verified JSON event updates, text
+  fallback for older `pactl`, subscribe-failure fallback, and parent exit;
+  real output byte-identical to the old script; steady-state CPU 0.00% over
+  10 s (was ~0.05 s CPU per 5 s ≈ 1% of one core). Ubuntu `custom/memory`
+  and `custom/disk` replaced by built-in `memory`/`disk` modules matching
+  CachyOS (same format/states/tooltips), deleting `memory.sh`/`disk.sh`
+  (removed the 2 s `sh`+`awk` spawn ≈ 0.5 s CPU/min and 30 s `df` pair);
+  CSS selectors renamed to `#memory`/`#disk`. CachyOS live files deployed
+  and Waybar reloaded via SIGUSR2 (single process, screenshot confirmed
+  unchanged compact bar); `sync.sh check` 120/124 match live, shellcheck/
+  pyflakes/unit tests pass. Ubuntu deploy is the PENDING bullet above.
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with

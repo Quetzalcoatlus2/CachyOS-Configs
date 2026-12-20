@@ -18,7 +18,7 @@ window#waybar {
     border: 1px solid #222222;
 }
 
-#battery, #cpu, #custom-memory, #custom-disk, #temperature, #custom-netspeed, #pulseaudio, #backlight, #custom-updates, #mpris, #custom-clock, #idle_inhibitor, #tray, #custom-power, #sway-window, #sway-mode, #sway-scratchpad {
+#battery, #cpu, #memory, #disk, #temperature, #custom-netspeed, #pulseaudio, #backlight, #custom-updates, #mpris, #custom-clock, #idle_inhibitor, #tray, #custom-power, #sway-window, #sway-mode, #sway-scratchpad {
     background-color: #000000;
     color: #ffffff;
     padding: 0 1px;
@@ -143,11 +143,11 @@ window#waybar {
 }
 
 /* Memory Alerts */
-#custom-memory.warning {
+#memory.warning {
     animation: pulse-warning 2s ease-in-out infinite;
 }
 
-#custom-memory.critical {
+#memory.critical {
     animation: pulse-critical 1s ease-in-out infinite;
 }
 
@@ -225,11 +225,11 @@ window#waybar {
 }
 
 /* Disk Alerts */
-#custom-disk.warning {
+#disk.warning {
     animation: pulse-warning 3s ease-in-out infinite;
 }
 
-#custom-disk.critical {
+#disk.critical {
     animation: pulse-critical 1.2s ease-in-out infinite;
 }
 
@@ -294,9 +294,7 @@ window#waybar label,
 #temperature.critical,
 #cpu,
 #memory,
-#custom-memory,
 #disk,
-#custom-disk,
 #custom-netspeed,
 #pulseaudio,
 #pulseaudio.muted,

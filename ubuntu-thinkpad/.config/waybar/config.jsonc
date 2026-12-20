@@ -14,8 +14,8 @@
     "custom/updates",
     "temperature",
     "cpu",
-    "custom/memory",
-    "custom/disk",
+    "memory",
+    "disk",
     "custom/netspeed",
     "pulseaudio",
     "custom/audio-output",
@@ -157,18 +157,27 @@
     "tooltip-format": "⚡ Processor Telemetry:\n•Total CPU Load: {usage}%\n•Frequency: {avg_frequency:.2f} GHz (min {min_frequency:.2f} / max {max_frequency:.2f})\n•System Load: {load:.2f}\n•Per-Core: {usage0}% {usage1}% {usage2}% {usage3}% {usage4}% {usage5}% {usage6}% {usage7}%\n\nAction: Click to launch btop.",
     "on-click": "foot -e btop"
   },
-  "custom/memory": {
-    "exec": "$HOME/.config/waybar/scripts/memory.sh",
+  "memory": {
     "interval": 2,
-    "return-type": "json",
+    "format": "🧠{percentage}%",
+    "states": {
+      "warning": 75,
+      "critical": 90
+    },
     "tooltip": true,
+    "tooltip-format": "🧠 Memory and Swap\n•RAM Used: {used:.2f} GiB / {total:.2f} GiB ({percentage}%)\n•Available: {avail:.2f} GiB\n•Swap Used: {swapUsed:.2f} GiB / {swapTotal:.2f} GiB ({swapPercentage}%)\n\nAction: Click to launch btop.",
     "on-click": "foot -e btop"
   },
-  "custom/disk": {
-    "exec": "$HOME/.config/waybar/scripts/disk.sh",
+  "disk": {
     "interval": 30,
-    "return-type": "json",
-    "tooltip": true
+    "format": "💾{percentage_used}%",
+    "paths": ["/"],
+    "states": {
+      "warning": 80,
+      "critical": 90
+    },
+    "tooltip": true,
+    "tooltip-format": "💾 Root Storage Subvolume:\n•Mount Point: {path}\n•Space Consumed: {used} / {total} ({percentage_used}%)\n•Available Storage: {free} ({percentage_free}% remaining)"
   },
   "custom/netspeed": {
     "exec": "$HOME/.config/waybar/scripts/netspeed.sh",
@@ -207,8 +216,8 @@
   },
   "custom/audio-output": {
     "exec": "bash $HOME/.config/waybar/scripts/audio-output.sh",
-    "interval": 5,
     "return-type": "json",
+    "restart-interval": 5,
     "tooltip": true,
     "on-click": "GTK_THEME=Adwaita:dark pavucontrol"
   },

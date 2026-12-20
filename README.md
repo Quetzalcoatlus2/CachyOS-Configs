@@ -123,8 +123,14 @@ The long-running helpers are sized for a full session, not a benchmark:
   label every second but rebuilds the calendar grid and world clock only when
   the minute changes. Keep `interval` off this module; without it Waybar treats
   the script as continuous and `restart-interval` restarts it after a crash.
-- `custom/audio-output` polls every 5 seconds. It uses `pactl -f json` with a
-  text fallback so older `pactl` versions still work.
+- `custom/audio-output` is a continuous emitter (no `interval`;
+  `restart-interval: 5`). It prints the current sink once, then follows
+  `pactl subscribe` sink/card/server events and re-emits only when the
+  description or active port changes, with a 30-second safety refresh and a
+  polling fallback if subscribe is unavailable. It uses `pactl -f json` with a
+  text fallback so older `pactl` versions still work. Steady-state CPU measured
+  0.00% over 10 s, versus ~1% of one core when the script (and its two pactl
+  plus two jq calls) was respawned every 5 seconds.
 - `media-idle-inhibit.sh` polls every 5 seconds (each external call under a
   3-second `timeout`, so a stalled D-Bus/PipeWire cannot wedge the loop). One
   `playerctl` call returns every player's status, and a Playing player returns
@@ -137,7 +143,10 @@ The long-running helpers are sized for a full session, not a benchmark:
   update check at 1 hour. The ThinkPad `custom/netspeed` helper likewise
   loops itself at 1 second and reads the default route from `/proc/net/route`
   and parses `iw` output in pure shell, avoiding per-second forks (measured
-  0.72 s → 0.20 s CPU per 10 s on the CachyOS host).
+  0.72 s → 0.20 s CPU per 10 s on the CachyOS host). The ThinkPad now uses
+  Waybar's built-in `memory`/`disk` modules like CachyOS instead of the old
+  `memory.sh`/`disk.sh` scripts, removing the 2-second `sh`+`awk` spawn and
+  the 30-second `df` pair.
 
 On the Ryzen host these changes reduced the Waybar process tree from about 20%
 to about 14% of one CPU core in an idle session, and the media daemon from
@@ -316,3 +325,17 @@ Timers are healthy (`paccache`/`fstrim` Mon 00:00, `btrfs-scrub`
 to boot `linux-cachyos-rc 7.4.rc7-1` and restore its module tree, Ubuntu
 deployments on the ThinkPad, and the optional TPM2/Secure Boot/hibernate/
 battery/`scenefx-git` decisions.
+
+Performance/parity pass 2026-12-20 (second): `custom/audio-output` was
+converted from a 5-second exec poll (two `pactl` + two `jq` per run, about
+0.05 s CPU every 5 s ≈ 1% of one core) to a continuous `pactl subscribe`
+emitter with a 30-second safety refresh, polling fallback, deduplication, and
+unchanged JSON/text output; steady-state CPU measured 0.00% over 10 s on
+CachyOS. Ubuntu's `custom/memory` and `custom/disk` scripts were replaced by
+Waybar's built-in `memory` and `disk` modules with the same format, states
+and tooltips as CachyOS, deleting `memory.sh`/`disk.sh` and renaming the CSS
+warning/critical selectors. CachyOS live files were deployed with a backup
+under `~/.local/state/cachyos-config-backups/` and Waybar reloaded in place
+(`pkill -USR2 -x waybar`, single process; bar screenshot verified unchanged
+compact layout). Ubuntu deployment is recorded as a PENDING bullet; shellcheck,
+pyflakes and both unit-test suites pass.
