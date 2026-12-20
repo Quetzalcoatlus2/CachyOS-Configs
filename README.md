@@ -259,10 +259,14 @@ nothing on the system used 0.19). Repacked the same binaries with corrected
 pkgrel 2), installed it via polkit, removed orphaned `wlroots0.19`, then ran
 the pending 57-package repo upgrade (`systemd 262.3-1`, `zsh 5.9.3`, `foot
 1.29`, `shellcheck 0.12.0-6`, etc.), `paccache -r` (168 old packages, 1.04
-GiB reclaimed), zero orphans, no `.pacnew`, no failed units. The two AUR
-nightly binaries remain pending until the next `update-all` run (they need
-the interactive sudo prompt). Reboot is recommended by the package hook for
-the systemd upgrade but not required immediately. The stale AUR
+GiB reclaimed), zero orphans, no `.pacnew`, no failed units. The user's next
+`update-all` run installed both AUR nightly binaries (`firefox-nightly-bin
+164.0a1.20261219.213407-1`, `visual-studio-code-insiders-bin 1797639372-1`);
+`checkupdates` and `paru -Qua` now report zero pending. The regrown 964 MB
+paru clone cache was cleared after confirming paru/makepkg idle. Reboot is
+needed to boot `linux-cachyos-rc 7.4.rc7-1` and restore its `/usr/lib/modules`
+tree (the running `7.4.0-rc5-2-cachyos-rc` lost its module directory in the
+upgrade); systemd PID 1 already reports `262.3-1-arch`. The stale AUR
 `scenefx-git` PKGBUILD still declares wlroots 0.19/0.4, so a future explicit
 Shelly/paru rebuild of `scenefx-git` would reintroduce the conflict unless
 switched to the repo `swayfx`/`scenefx` packages or the AUR PKGBUILD is
