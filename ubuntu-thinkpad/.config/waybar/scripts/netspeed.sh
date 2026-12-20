@@ -36,6 +36,7 @@ ssid=""
 sig=""
 band=""
 chan=""
+addr=""
 parent=$PPID
 while :; do
     # Stop when the waybar that started us is gone, so reloads don't leave loops behind.
@@ -43,7 +44,20 @@ while :; do
     # shellcheck disable=SC2086 # intentional splitting of /proc/stat fields
     set -- ${stat##*) }
     [ "$2" = "$parent" ] || exit 0
-    iface=$(ip -o route show default 2>/dev/null | awk '{print $5; exit}')
+    # Parse the default route from /proc/net/route in pure shell (no per-second
+    # ip/awk forks). Gateway is little-endian hex; convert to dotted quad.
+    iface=""
+    gw=""
+    while read -r r_iface r_dest r_gw r_flags _; do
+        if [ "$r_dest" = "00000000" ] && [ $((0x$r_flags & 2)) -ne 0 ]; then
+            iface=$r_iface
+            if [ "$r_gw" != "00000000" ]; then
+                r_num=$((0x$r_gw))
+                gw="$((r_num & 255)).$(((r_num >> 8) & 255)).$(((r_num >> 16) & 255)).$(((r_num >> 24) & 255))"
+            fi
+            break
+        fi
+    done < /proc/net/route
     if [ -n "$iface" ] && [ -r "/sys/class/net/$iface/statistics/rx_bytes" ]; then
         # Wi-Fi name, signal and band refresh every 5 s. One `iw link` call
         # (nl80211) replaces the nmcli scan-list query; nmcli stays as
@@ -57,22 +71,54 @@ while :; do
             apmac=""
             rxrate=""
             txrate=""
-            gw=$(ip route show default 2>/dev/null | awk '{print $3; exit}')
             if command -v iw >/dev/null 2>&1; then
                 link=$(iw dev "$iface" link 2>/dev/null)
-                ssid_raw=$(printf '%s\n' "$link" | sed -n 's/^\tSSID: //p' | head -n 1)
-                sig=$(printf '%s\n' "$link" | awk '/signal:/ {s=int(($2 + 100) * 2); if (s < 0) s = 0; if (s > 100) s = 100; print s; exit}')
-                freq=$(printf '%s\n' "$link" | awk '/freq:/ {f = $2; sub(/\..*/, "", f); print f; exit}')
+                # shellcheck disable=SC2086 # intentional whitespace splitting of iw fields
+                while IFS= read -r line; do
+                    case $line in
+                        *"SSID: "*)
+                            [ -n "$ssid_raw" ] || ssid_raw=${line#*SSID: } ;;
+                        *"signal:"*)
+                            set -- ${line#*signal:}; sig=$1 ;;
+                        *"freq:"*)
+                            set -- ${line#*freq:}; freq=${1%%.*} ;;
+                        "Connected to "*)
+                            apmac=${line#Connected to }; apmac=${apmac%% *} ;;
+                        *"rx bitrate:"*)
+                            set -- ${line#*rx bitrate:}; rxrate="$1 $2" ;;
+                        *"tx bitrate:"*)
+                            set -- ${line#*tx bitrate:}; txrate="$1 $2" ;;
+                    esac
+                done <<EOF
+$link
+EOF
+                if [ -n "$sig" ]; then
+                    sig=${sig%%.*}
+                    sig=$(( (sig + 100) * 2 ))
+                    if [ "$sig" -lt 0 ]; then sig=0; elif [ "$sig" -gt 100 ]; then sig=100; fi
+                fi
                 info=$(iw dev "$iface" info 2>/dev/null)
-                chan=$(printf '%s\n' "$info" | awk '/channel/ {print $2; exit}')
-                apmac=$(printf '%s\n' "$link" | awk '/^Connected to/ {print $3; exit}')
-                rxrate=$(printf '%s\n' "$link" | awk '/rx bitrate:/ {print $3" "$4; exit}')
-                txrate=$(printf '%s\n' "$link" | awk '/tx bitrate:/ {print $3" "$4; exit}')
+                # shellcheck disable=SC2086 # intentional whitespace splitting of iw fields
+                while IFS= read -r line; do
+                    case $line in
+                        *"channel "*)
+                            set -- ${line#*channel}; chan=$1; break ;;
+                    esac
+                done <<EOF
+$info
+EOF
             fi
             if [ -z "$ssid_raw" ]; then
-                wifi=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null | awk -F: '$1 == "yes" { print $2 "|" $3; exit }')
-                ssid_raw=${wifi%|*}
-                sig=${wifi##*|}
+                wifi=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null)
+                while IFS=: read -r w_active w_ssid w_sig; do
+                    if [ "$w_active" = "yes" ]; then
+                        ssid_raw=$w_ssid
+                        sig=$w_sig
+                        break
+                    fi
+                done <<EOF
+$wifi
+EOF
                 freq=""
             fi
             # Escape quotes and backslashes instead of deleting them from the name.
@@ -87,9 +133,12 @@ while :; do
                 fi
             fi
         fi
-        addr=$(ip -4 -o addr show dev "$iface" 2>/dev/null | awk '{print $4; exit}')
-        rx=$(cat "/sys/class/net/$iface/statistics/rx_bytes")
-        tx=$(cat "/sys/class/net/$iface/statistics/tx_bytes")
+        # The IPv4 address rarely changes: refresh on interface change and every 30 s.
+        if [ "$iface" != "$prev_iface" ] || [ $((tick % 30)) -eq 0 ]; then
+            addr=$(ip -4 -o addr show dev "$iface" 2>/dev/null | awk '{print $4; exit}')
+        fi
+        read -r rx < "/sys/class/net/$iface/statistics/rx_bytes"
+        read -r tx < "/sys/class/net/$iface/statistics/tx_bytes"
         if [ "$iface" != "$prev_iface" ] || [ "$rx" -lt "$prev_rx" ] || [ "$tx" -lt "$prev_tx" ]; then
             drx=0
             dtx=0

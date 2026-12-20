@@ -135,7 +135,9 @@ The long-running helpers are sized for a full session, not a benchmark:
   instead of respawning the script 60 times a minute. Notifications poll at
   5 seconds, CPU/memory/temperature at 2, disk at 30, battery at 10, and the
   update check at 1 hour. The ThinkPad `custom/netspeed` helper likewise
-  loops itself at 1 second.
+  loops itself at 1 second and reads the default route from `/proc/net/route`
+  and parses `iw` output in pure shell, avoiding per-second forks (measured
+  0.72 s → 0.20 s CPU per 10 s on the CachyOS host).
 
 On the Ryzen host these changes reduced the Waybar process tree from about 20%
 to about 14% of one CPU core in an idle session, and the media daemon from

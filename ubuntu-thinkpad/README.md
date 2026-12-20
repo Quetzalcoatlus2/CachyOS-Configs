@@ -15,6 +15,16 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+- `2026-12-20`: CachyOS `netspeed.sh` parity pass (Ubuntu-only path). The
+  ThinkPad helper now reads the default route/gateway from `/proc/net/route`
+  and parses `iw link`/`iw dev info` in pure shell, removing per-second
+  `ip`/`awk`/`cat` forks; the IPv4 address refreshes only on interface
+  change or every 30 s, and byte counters use `read` instead of `cat`.
+  Tooltip fields match the old script; shellcheck, pyflakes and both test
+  suites pass. Measured CPU on the CachyOS host running the script:
+  0.72 s → 0.20 s per 10 s wall (7% → 2% of one core). Ubuntu action on
+  next pull: deploy `ubuntu-thinkpad/.config/waybar/scripts/netspeed.sh`
+  (`bash sync.sh deploy`; Waybar picks it up on next module restart).
 - `2026-12-17`: pulled `bbdbcd2` (Ubuntu-only paths: `.local/bin/microsoft-edge` wrapper, `microsoft-edge-stable` frame-drop flags, ledger). No-impact from CachyOS; shellcheck/pyflakes clean and both test suites pass locally on CachyOS (16 + 20). On CachyOS the daily pass collected the live qBittorrent peer-list column state (`8379040`) and cleared the regrown 2.2 GB paru clone cache after confirming paru/makepkg idle — no Ubuntu deployment required.
 - `2026-12-15`: pulled through `935b80b` (handoff documentation only).
   The Dec 8 Intel hang recurred on BIOS 1.21 with PSR already off and
@@ -500,6 +510,16 @@ record completion in a normal bullet.
   `[adios]` on `nvme0n1`). Project knowledge todo updated to reflect the
   current ledger PENDING list and optional CachyOS items. No deployments
   required.
+- Audit 24 (performance parity): `2026-12-20`; Ubuntu `netspeed.sh` was
+  forking `ip`+`awk` for the default route and `cat` twice per second. Now
+  parses `/proc/net/route` (little-endian hex gateway converted in shell)
+  and `iw link`/`iw dev info` in pure shell, throttles the IPv4 lookup to
+  interface change or every 30 s, and reads counters with `read`; `iw`
+  still refreshes every 5 s and the nmcli fallback is unchanged. Old/new
+  tooltip field lists are identical, gateway/IP/SSID/signal/band/channel/
+  link-rate values matched live, and shellcheck/pyflakes/unit tests pass.
+  CPU dropped 0.72 s → 0.20 s per 10 s wall. Ubuntu action: deploy
+  `netspeed.sh` on next pull.
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with
