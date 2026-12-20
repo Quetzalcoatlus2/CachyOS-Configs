@@ -45,21 +45,6 @@ window#waybar {
     box-shadow: none;
 }
 
-@keyframes pulse-warning {
-    0% {
-        background-color: #fab387;
-        color: #11111b;
-    }
-    50% {
-        background-color: rgba(250, 179, 135, 0.25);
-        color: #cdd6f4;
-    }
-    100% {
-        background-color: #fab387;
-        color: #11111b;
-    }
-}
-
 @keyframes pulse-critical {
     0% {
         background-color: #f38ba8;
@@ -87,21 +72,6 @@ window#waybar {
     100% {
         background-color: #e64553;
         color: #ffffff;
-    }
-}
-
-@keyframes pulse-full {
-    0% {
-        background-color: #a6e3a1;
-        color: #11111b;
-    }
-    50% {
-        background-color: rgba(166, 227, 161, 0.25);
-        color: #cdd6f4;
-    }
-    100% {
-        background-color: #a6e3a1;
-        color: #11111b;
     }
 }
 
@@ -151,7 +121,8 @@ window#waybar {
 }
 
 #battery.warning:not(.charging) {
-    animation: pulse-warning 2s ease-in-out infinite;
+    background-color: #fab387;
+    color: #11111b;
 }
 
 #battery.critical:not(.charging) {
@@ -165,12 +136,14 @@ window#waybar {
 #battery.full,
 #battery.full.charging,
 #battery.full.plugged {
-    animation: pulse-full 2.5s ease-in-out infinite;
+    background-color: #a6e3a1;
+    color: #11111b;
     font-weight: bold;
 }
 
 #cpu.warning {
-    animation: pulse-warning 2s ease-in-out infinite;
+    background-color: #fab387;
+    color: #11111b;
 }
 
 #cpu.critical {
@@ -178,7 +151,8 @@ window#waybar {
 }
 
 #memory.warning {
-    animation: pulse-warning 2s ease-in-out infinite;
+    background-color: #fab387;
+    color: #11111b;
 }
 
 #memory.critical {
@@ -190,7 +164,8 @@ window#waybar {
 }
 
 #disk.warning {
-    animation: pulse-warning 3s ease-in-out infinite;
+    background-color: #fab387;
+    color: #11111b;
 }
 
 #disk.critical {

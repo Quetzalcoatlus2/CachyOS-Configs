@@ -48,25 +48,9 @@ window#waybar {
 #battery.danger:not(.charging) {
     background-color: #e64553;
     color: #ffffff;
-    animation: blink 0.5s steps(12) infinite alternate;
 }
 
 /* --- Dynamic Pulsing Alert Animations --- */
-
-@keyframes pulse-warning {
-    0% {
-        background-color: #fab387;
-        color: #11111b;
-    }
-    50% {
-        background-color: rgba(250, 179, 135, 0.25);
-        color: #cdd6f4;
-    }
-    100% {
-        background-color: #fab387;
-        color: #11111b;
-    }
-}
 
 @keyframes pulse-critical {
     0% {
@@ -98,26 +82,7 @@ window#waybar {
     }
 }
 
-@keyframes pulse-full {
-    0% {
-        background-color: #a6e3a1;
-        color: #11111b;
-    }
-    50% {
-        background-color: rgba(166, 227, 161, 0.25);
-        color: #cdd6f4;
-    }
-    100% {
-        background-color: #a6e3a1;
-        color: #11111b;
-    }
-}
-
 /* Battery Alerts */
-#battery.warning:not(.charging) {
-    animation: pulse-warning 2s ease-in-out infinite;
-}
-
 #battery.critical:not(.charging) {
     animation: pulse-critical 1.2s ease-in-out infinite;
 }
@@ -129,13 +94,15 @@ window#waybar {
 #battery.full,
 #battery.full.charging,
 #battery.full.plugged {
-    animation: pulse-full 2.5s ease-in-out infinite;
+    background-color: #a6e3a1;
+    color: #11111b;
     font-weight: bold;
 }
 
 /* CPU Alerts */
 #cpu.warning {
-    animation: pulse-warning 2s ease-in-out infinite;
+    background-color: #fab387;
+    color: #11111b;
 }
 
 #cpu.critical {
@@ -144,7 +111,8 @@ window#waybar {
 
 /* Memory Alerts */
 #memory.warning {
-    animation: pulse-warning 2s ease-in-out infinite;
+    background-color: #fab387;
+    color: #11111b;
 }
 
 #memory.critical {
@@ -217,7 +185,8 @@ window#waybar {
 
 /* Thermal Alerts */
 #temperature.warning {
-    animation: pulse-warning 2s ease-in-out infinite;
+    background-color: #fab387;
+    color: #11111b;
 }
 
 #temperature.critical {
@@ -226,7 +195,8 @@ window#waybar {
 
 /* Disk Alerts */
 #disk.warning {
-    animation: pulse-warning 3s ease-in-out infinite;
+    background-color: #fab387;
+    color: #11111b;
 }
 
 #disk.critical {

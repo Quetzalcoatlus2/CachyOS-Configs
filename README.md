@@ -337,5 +337,14 @@ and tooltips as CachyOS, deleting `memory.sh`/`disk.sh` and renaming the CSS
 warning/critical selectors. CachyOS live files were deployed with a backup
 under `~/.local/state/cachyos-config-backups/` and Waybar reloaded in place
 (`pkill -USR2 -x waybar`, single process; bar screenshot verified unchanged
-compact layout). Ubuntu deployment is recorded as a PENDING bullet; shellcheck,
-pyflakes and both unit-test suites pass.
+compact layout). A follow-up measurement in the same pass found Waybar using
+~10% of one core because infinite CSS pulse animations force a full bar
+redraw every frame; `#memory.warning` was active at 81-86% memory, and
+`#battery.full`/warning, CPU, disk and temperature warnings would pulse for
+long stretches too. Warning-level states now use their solid warning color
+instead (critical, danger, pending-updates and notification pulses are
+unchanged), unused `pulse-warning`/`pulse-full` keyframes and Ubuntu's dead
+`blink` animation were removed, and live Waybar CPU dropped from ~10.0% to
+~1.45% of one core in a 20 s sample with the layout and orange memory
+warning unchanged. Ubuntu deployment is recorded as a PENDING bullet;
+shellcheck, pyflakes and both unit-test suites pass.

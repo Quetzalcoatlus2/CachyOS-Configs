@@ -23,9 +23,18 @@ record completion in a normal bullet.
   `custom/memory` and `custom/disk` were replaced by Waybar's built-in
   `memory` and `disk` modules with the CachyOS format/states/tooltips; the
   `memory.sh` and `disk.sh` scripts are deleted and the CSS warning/critical
-  selectors renamed to `#memory`/`#disk`. Ubuntu action: deploy the Waybar
-  files and reload Waybar as in the PENDING bullet below (and deploy the
-  optimized `netspeed.sh` from the entry above).
+  selectors renamed to `#memory`/`#disk`. A follow-up check found Waybar
+  burning ~10% of one core because infinite CSS pulse animations force a
+  full bar redraw every frame (`#memory.warning` was active at 81-86%
+  memory). Warning-level states (`#battery.warning`, `#cpu.warning`,
+  `#memory.warning`, `#disk.warning`, Ubuntu's `#temperature.warning`) and
+  `#battery.full` now use solid colors instead of infinite animations;
+  critical/danger, pending-updates and notification pulses are unchanged.
+  Unused `pulse-warning`/`pulse-full` keyframes and Ubuntu's dead `blink`
+  animation were removed; live Waybar CPU dropped from ~10.0% to ~1.45% of
+  one core. Ubuntu action: deploy the Waybar files and reload Waybar as in
+  the PENDING bullet below (and deploy the optimized `netspeed.sh` from the
+  entry above).
 - `2026-12-20`: CachyOS `netspeed.sh` parity pass (Ubuntu-only path). The
   ThinkPad helper now reads the default route/gateway from `/proc/net/route`
   and parses `iw link`/`iw dev info` in pure shell, removing per-second
@@ -571,10 +580,17 @@ record completion in a normal bullet.
   and `custom/disk` replaced by built-in `memory`/`disk` modules matching
   CachyOS (same format/states/tooltips), deleting `memory.sh`/`disk.sh`
   (removed the 2 s `sh`+`awk` spawn ≈ 0.5 s CPU/min and 30 s `df` pair);
-  CSS selectors renamed to `#memory`/`#disk`. CachyOS live files deployed
-  and Waybar reloaded via SIGUSR2 (single process, screenshot confirmed
-  unchanged compact bar); `sync.sh check` 120/124 match live, shellcheck/
-  pyflakes/unit tests pass. Ubuntu deploy is the PENDING bullet above.
+  CSS selectors renamed to `#memory`/`#disk`. Follow-up: live Waybar was
+  measured at ~10.0% of one core (8.6% from the active `#memory.warning`
+  pulse animation) versus ~1.35% with animations disabled; warning-level and
+  battery-full states were changed to solid colors (critical/danger,
+  pending-updates and notification pulses kept), unused keyframes removed,
+  and live Waybar CPU dropped to ~1.45% over 20 s. CachyOS live files
+  (config, scripts, style) deployed with backups and Waybar reloaded via
+  SIGUSR2 (single process, screenshot confirmed unchanged compact bar and
+  solid orange memory warning); `sync.sh check` 120/124 match live,
+  shellcheck/pyflakes/unit tests pass. Ubuntu deploy is the PENDING bullet
+  above (its `style.css` install already picks up this change).
 - PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
   configs. (1) If `swappy` is available (`sudo apt install swappy`), align
   `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with
