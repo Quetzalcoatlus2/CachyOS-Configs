@@ -15,6 +15,25 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+- PENDING(ubuntu): **GPU freeze workaround and root items** — from the
+  repository root run `sudo bash ubuntu-thinkpad/apply-root-pending.sh`. It
+  saves the freeze kernel log to `~/crash-logs/`, installs and enables
+  `i915-rc6-hold.service`, checks that RC6 residency stops advancing, and
+  applies the battery helper, root Micro and LLMNR items. Added 2026-12-22.
+- `2026-12-22`: another hard freeze (boot ended abruptly at 12:21 on kernel
+  `6.8.0-149`; `6.8.0-163` was installed afterwards and its changelog shows no
+  Meteor Lake GT/GuC/forcewake fix). Its kernel log was not readable without
+  sudo, so the i915 signature for this one is not yet confirmed. Workaround
+  chosen: block RC6 by holding i915's debugfs `forcewake_user` open. Upstream
+  [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469),
+  as summarized in
+  [Dasharo #1786](https://github.com/Dasharo/dasharo-issues/issues/1786),
+  ties this Meteor Lake GuC failure to RC6 wake-up. It is a workaround, not a
+  proven fix on this laptop, and costs idle power. Check:
+  `cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms` twice; the values must
+  not change. Undo: `sudo systemctl disable --now i915-rc6-hold.service`.
+  If it still freezes with RC6 blocked, the remaining routes are Ubuntu 24.04
+  with a newer kernel/firmware or a Lenovo hardware repair, both through IT.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
@@ -172,16 +191,11 @@ record completion in a normal bullet.
   `swayidle` has logind support and still uses 3600/3900-second timeouts.
   A silent non-MPRIS playback test on `2026-12-11` confirmed the live media
   worker holds the idle inhibitor while playing and releases it on stop.
-- PENDING(ubuntu, verify): check the MPRIS-specific transition (playback
-  held, pause released even if the audio stream remains open) and record
-  the result here. Non-MPRIS playback and stop were verified. Added 2026-12-10.
-- PENDING(ubuntu): install the updated battery-suspend helper and run its `--check`; blocked on interactive sudo. Added 2026-12-08. Commands: from the repository root,
-  `sudo install -o root -g root -m 0644
-  ubuntu-thinkpad/system/usr/local/libexec/battery-suspend-then-hibernate.py
-  /usr/local/libexec/battery-suspend-then-hibernate.py`, then
-  `sudo /usr/local/libexec/battery-suspend-then-hibernate.py --check`.
-  The new helper passes all 16 tests; until this runs the tracked drop-in
-  remains active with the older helper.
+- MPRIS idle inhibit: verified on `2026-12-22` with a test player. The
+  inhibitor was held while Playing and released on Paused with its audio
+  stream still open.
+- PENDING(ubuntu): updated battery-suspend helper and its `--check` —
+  installed by `apply-root-pending.sh` (above). Added 2026-12-08.
 - Previously applied to Ubuntu: rebuilt Waybar 0.16.0 from the updated
   `patches/waybar-hover-tooltips.patch.gz`, installed it at
   `/home/ABO4198/.local/bin/waybar`, and restarted Waybar. Clicking the tooltip
@@ -259,12 +273,11 @@ record completion in a normal bullet.
   graphics preference independently started Edge with GL disabled, zero
   recent GPU crashes and no observed Intel rendering/video work at startup.
   This was not a Meet endurance test or an i915 driver fix.
-- PENDING(ubuntu, verify): in `edge://settings/system`, turn off graphics
-  acceleration, fully quit Edge including PWAs, reopen with Super+Shift+B
-  and check `edge://gpu` for software rendering. This protects new PWA and
-  direct vendor launches too. The live profile was not edited while open.
-  Escalate the recurring failed GPU reset to IT for a supported newer
-  graphics stack and hardware diagnostics. Added 2026-12-15.
+- Edge graphics acceleration: confirmed off on `2026-12-22` (profile
+  preference `false`, running GPU process has `--use-gl=disabled`). Keep it
+  off until the RC6 workaround has proven itself.
+- PENDING(ubuntu): escalate the failed GPU reset to IT for hardware
+  diagnostics and a supported newer graphics stack. Added 2026-12-15.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate
@@ -272,12 +285,12 @@ record completion in a normal bullet.
   tracked as a PENDING(ubuntu) item above.
 - Active compositor: stock Sway 1.12 is live; the SwayFX/SceneFX path is no
   longer used.
-- PENDING(ubuntu): install/verify the root-owned Micro config (settings.json, bindings.json, colorschemes/monokai-black.micro) under `/root/.config/micro`. Added 2026-12-08. Commands: from `ubuntu-thinkpad/`,
-  `for f in settings.json bindings.json
-  colorschemes/monokai-black.micro; do sudo install -D -o root -g root -m 0644
-  "system/root/.config/micro/$f" "/root/.config/micro/$f"; done` (see the
-  Micro section below). Not independently verified from the user account.
-- PENDING(ubuntu): deploy the LLMNR-off drop-in — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/resolved.conf.d/llmnr-no.conf /etc/systemd/resolved.conf.d/llmnr-no.conf && sudo systemctl restart systemd-resolved`; verify with `resolvectl llmnr` (Global: no). mDNS stays enabled. Added 2026-12-10.
+- PENDING(ubuntu): root Micro config (see the Micro section below) —
+  installed by `apply-root-pending.sh` (above). Added 2026-12-08.
+- PENDING(ubuntu): LLMNR-off drop-in — installed by
+  `apply-root-pending.sh` (above) without restarting `resolved`, so it applies
+  at the next boot; then verify `resolvectl llmnr` (Global: no). Added
+  2026-12-10.
 - CachyOS audit deploys completed: `2026-12-10`; the LLMNR-off and journald-cap drop-ins were installed via polkit and verified (`resolvectl llmnr` reports Global: no; journal at 49.5M under the new cap). Root Micro files and the Snapper config were hash-verified identical to the repository (all Snapper cleanup keys remain "no"). `/boot/limine.conf` was inspected and intentionally left untracked — limine-snapper-sync regenerates it with 200 snapshot entries on every transaction (369 KB), so its durable settings are recorded in `../README.md` instead of versioning the generated file.
 - PENDING(cachyos, optional): enroll TPM2 unlock for the LUKS volume —
   confirm the partition with `lsblk -f` (the `crypto_LUKS` device), then
@@ -292,16 +305,17 @@ record completion in a normal bullet.
   takes precedence). Dead Waybar CSS selectors for modules not present on
   each host were removed from both stylesheets (launch-tested, bar
   unchanged). No Ubuntu deployment beyond pulling.
-- PENDING(ubuntu): deploy the DNS-over-TLS drop-in — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/resolved.conf.d/dns-over-tls.conf /etc/systemd/resolved.conf.d/dns-over-tls.conf && sudo systemctl restart systemd-resolved`; verify with `resolvectl status` (DNSOverTLS=opportunistic) and `ss -tnp | grep :853`. Falls back to plaintext where 853 is blocked (captive portals). Added 2026-12-10.
-- PENDING(ubuntu): deploy the journald size cap — `sudo install -D -o root -g root -m 0644 ubuntu-thinkpad/system/etc/systemd/journald.conf.d/50-size-cap.conf /etc/systemd/journald.conf.d/50-size-cap.conf && sudo systemctl restart systemd-journald`; verify with `journalctl --disk-usage`. Added 2026-12-10.
-- PENDING(ubuntu, verify): the swayidle resume command runs `sg video -c ".../brightness.sh wake"`; confirm `id` shows the `video` group for this user — if not, `sg` fails without a TTY at resume time and outputs stay powered off after idle. If missing, add the group (`sudo usermod -aG video $USER`, re-login required) or drop the `sg` wrapper if brightnessctl works without it. Added 2026-12-10.
-- PENDING(ubuntu): deploy the 2026-12-20 Waybar changes after `git pull` — from the repository root:
-  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/audio-output.sh ~/.config/waybar/scripts/audio-output.sh`
-  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/notifications.sh ~/.config/waybar/scripts/notifications.sh`
-  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/netspeed.sh ~/.config/waybar/scripts/netspeed.sh`
-  `install -m 0644 ubuntu-thinkpad/.config/waybar/config.jsonc ~/.config/waybar/config.jsonc`
-  `install -m 0644 ubuntu-thinkpad/.config/waybar/style.css ~/.config/waybar/style.css`
-  then `pkill -USR2 -x waybar` to reload Waybar in place. Verify the bar shows the memory/disk icons and percentages from the built-in modules, `pgrep -af 'waybar/scripts/audio-output.sh'` shows one persistent process with a `pactl subscribe` child, and `pgrep -af 'waybar/scripts/notifications.sh'` shows one persistent process with a `dbus-monitor` child (the notification count should update within ~1 s of a new/dismissed notification; `makoctl` path is auto-detected from `~/.local/bin` then `PATH`). Optional cleanup of the removed scripts: `rm -f ~/.config/waybar/scripts/memory.sh ~/.config/waybar/scripts/disk.sh`. Added 2026-12-20.
+- DNS-over-TLS: deliberately not deployed to Ubuntu (`2026-12-22`). The
+  global setting would also apply to the corporate VPN's DNS servers, which
+  GlobalProtect owns. The tracked drop-in will show as missing in drift checks.
+- PENDING(ubuntu, deferred): journald 256 MB cap. Not deployed while the GPU
+  freeze is open: the journal is about 1.9 GB and the cap would discard the
+  freeze history. Deploy after the RC6 workaround has held for two weeks.
+  Added 2026-12-10, deferred 2026-12-22.
+- `video` group: confirmed on `2026-12-22`, so `sg video` works at resume.
+- Waybar `2026-12-20` changes: live on Ubuntu since `2026-12-22`. Bar checked
+  by screenshot; the audio and notification emitters each run once with their
+  `pactl`/`dbus-monitor` child; `memory.sh`/`disk.sh` removed.
 - Audit 4: `2026-12-10`; CachyOS `update-all.sh --dry-run` smoke-tested end-to-end clean (0 updates, kernel matches, no reboot needed), firmware reports no updates, outputs/fonts/login stack verified, and the Ubuntu brightness queue worker and simulink-tile-fix were reviewed without changes. No Ubuntu deployment required beyond the PENDING items above.
 - Waybar compactness revert: `2026-12-10`; the user rejected the audit's padding/`min-length` Waybar changes as too wide and asked for the compact layout back. Both trees are restored to the pre-audit Waybar state (`6a1ee3e`): network `min-length`/`max-length: 47`, unpadded `network-traffic.sh`, original Ubuntu `netspeed.sh` and configs, no `tnum` CSS. Ubuntu action: pull this revert and do not deploy the padded versions from `01e4319`/`290dba7`; the net module may truncate at 100% signal with very large rates — accepted trade-off for compactness.
 - Memory/cleanup audit: `2026-12-10`; persistent custom scripts measure only
@@ -311,11 +325,9 @@ record completion in a normal bullet.
   behavioural difference against the 3600 s timeout) and the notifications
   interval change (2 s to 5 s) in the Waybar config, plus the awk-free
   `human()` in `netspeed.sh` (output verified identical on 13 test values).
-- PENDING(ubuntu, optional): move the guarded `fastfetch` block in
-  `ubuntu-thinkpad/.zshrc` below the Powerlevel10k instant-prompt block —
-  console output above the block can prevent instant prompt from engaging.
-  Cosmetic only; verify with `zsh -i -c exit` timing/no warnings after.
-  Added 2026-12-10.
+- `fastfetch` move: rejected on `2026-12-22`. Powerlevel10k instant prompt
+  requires console output to stay *above* its block, which is where
+  `.zshrc` already has it; moving it below would cause the problem.
   CachyOS freed 49 GB to 68 GB by deleting the paru clone cache and Shelly's
   nightly download cache; nothing Ubuntu-side to clean here.
 - Audit 5: `2026-12-10`; remaining scripts reviewed without defects
@@ -616,24 +628,14 @@ record completion in a normal bullet.
   deploy is the PENDING bullet above (added `notifications.sh` install and
   verification). `sync.sh check` 120/124 live matches, shellcheck/pyflakes/
   unit tests pass.
-- PENDING(ubuntu, optional): screenshot-annotate parity + untracked live
-  configs. (1) If `swappy` is available (`sudo apt install swappy`), align
-  `$mod+Print` with CachyOS: replace the current save+copy+pinta bind with
-  `bindsym $mod+Print exec sh -c 'pkill -x swappy; region=$(slurp) && [ -n "$region" ] && grim -g "$region" - | swappy -f -'`
-  and deploy; if swappy is not in the 22.04 repos, leave the pinta bind and
-  note it here. Install swappy *before* deploying that bind change.
-  (2) Commit the live pavucontrol/OBS state if customized: `cp
-  ~/.config/pavucontrol.ini ubuntu-thinkpad/.config/pavucontrol.ini` and
-  `cp -r ~/.config/obs-studio ubuntu-thinkpad/.config/` (CachyOS tracks
-  both); they are currently drift blind spots. Added 2026-12-10.
-- PENDING(ubuntu, optional): document/track the private binaries the Sway
-  config execs but this README never explains — `~/.local/bin/mako` and
-  `~/.local/bin/batsignal`. Run `file ~/.local/bin/batsignal
-  ~/.local/bin/mako`; if batsignal is a script, copy it to
-  `ubuntu-thinkpad/.local/bin/batsignal` (keep +x) and commit, and record
-  mako's source/version here (or switch the exec to the system mako if
-  equivalent). If `~/.config/mako/config` exists and is customized, commit
-  it to `ubuntu-thinkpad/.config/mako/config` the same way. Added 2026-12-10.
+- Screenshot annotate: skipped on `2026-12-22`. Jammy offers no `swappy`
+  package, so `$mod+Print` keeps the Pinta binding. `pavucontrol.ini` is now
+  tracked. `~/.config/obs-studio` is not committed: OBS is not installed from
+  APT and the folder holds logs and profile data unfit for a public repo.
+- Private binaries: `~/.local/bin/mako` is a local build of
+  `github.com/emersion/mako` `v1.11.0` (source in `~/.local/src/mako`);
+  `~/.local/bin/batsignal` is a compiled `1.8.0` binary. Neither binary is
+  tracked. The customized mako config already is.
 - Intentionally not deployed to Ubuntu: the personal CachyOS system tree,
   Paru/AUR and CachyOS firmware/bootloader policy, Fish, Shelly and OpenCode
   workflows, because those packages or host assumptions do not exist here.

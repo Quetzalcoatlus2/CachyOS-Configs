@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the Intel GPU out of RC6 (Meteor Lake hang workaround)
+RequiresMountsFor=/sys/kernel/debug
+After=systemd-modules-load.service
+
+[Service]
+# i915 holds a forcewake reference on every GT while this debugfs file is open.
+ExecStart=/bin/sh -c 'for f in /sys/kernel/debug/dri/*/i915_forcewake_user; do exec sleep infinity 3<"$$f"; done'
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
