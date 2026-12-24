@@ -374,3 +374,19 @@ refresh-only `awk` parses; isolated CPU fell from 0.52% to 0.37% of one core
 in a 60-second comparison, with output/parser parity verified and the live
 script redeployed. Ubuntu deployment is recorded as a PENDING bullet;
 shellcheck, pyflakes and both unit-test suites pass.
+
+Video playback / memory note 2026-12-24: windowed YouTube VOD playback was
+choppy while YouTube's own fullscreen was smooth, and RAM was high with gigabytes
+in zram. The long-running Brave instance (started 2026-12-04, with its installed
+binary replaced 2026-12-17) had a GPU process in `--use-gl=disabled` fallback
+after three crashes, with `--disable-gpu-vsync` passed by the root-owned
+`/usr/local/bin/brave-browser-nightly` wrapper; a single renderer consumed
+~2.1 GiB PSS and ~106% of one core during playback. Removed only
+`--disable-gpu-vsync` from that untracked wrapper (backup under
+`~/.local/state/cachyos-config-backups/20261224-175648-pWnj5xNa/`), closed the
+Brave windows via `swaymsg ... kill` and relaunched with
+`brave-browser-nightly --restore-last-session`. The new GPU process reports
+`--gpu-recent-crash-count=0` with no GL-disabled fallback; system available RAM
+rose from ~1.7 GiB to ~3.5 GiB, zram from 721 MiB to 282 MiB, and Brave's total
+PSS fell from ~3.1 GiB to ~2.0 GiB. The wrapper's cookie-key pinning and other
+flags are unchanged.
