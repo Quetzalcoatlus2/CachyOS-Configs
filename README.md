@@ -380,9 +380,10 @@ choppy while YouTube's own fullscreen was smooth, and RAM was high with gigabyte
 in zram. The long-running Brave instance (started 2026-12-04, with its installed
 binary replaced 2026-12-17) had a GPU process in `--use-gl=disabled` fallback
 after three crashes, with `--disable-gpu-vsync` passed by the root-owned
-`/usr/local/bin/brave-browser-nightly` wrapper; a single renderer consumed
+`/usr/local/bin/brave-browser-nightly` wrapper (tracked at
+`system/usr/local/bin/brave-browser-nightly`); a single renderer consumed
 ~2.1 GiB PSS and ~106% of one core during playback. Removed only
-`--disable-gpu-vsync` from that untracked wrapper (backup under
+`--disable-gpu-vsync` from that wrapper (backup under
 `~/.local/state/cachyos-config-backups/20261224-175648-pWnj5xNa/`), closed the
 Brave windows via `swaymsg ... kill` and relaunched with
 `brave-browser-nightly --restore-last-session`. The new GPU process reports

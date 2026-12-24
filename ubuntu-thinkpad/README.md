@@ -15,6 +15,10 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+- `2026-12-24` (CachyOS pull classification): pulled `9475d1c` — Ubuntu-only
+  (Meteor Lake i915 RC6-hold service, `pavucontrol.ini`, `apply-root-pending.sh`
+  and ledger classifications); no CachyOS deployment required. The RC6 freeze
+  issue is Intel-specific, unlike this host's AMD Raven GPU.
 - PENDING(ubuntu): **GPU freeze workaround and root items** — from the
   repository root run `sudo bash ubuntu-thinkpad/apply-root-pending.sh`. It
   saves the freeze kernel log to `~/crash-logs/`, installs and enables
