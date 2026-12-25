@@ -28,9 +28,13 @@ Switched on CachyOS (2026-12-25):
 
 - **Time sync: `systemd-timesyncd` → `chrony 4.9-1.1`.** Installed via
   `run0 /usr/bin/pacman -S --noconfirm chrony`; tracked config
-  `system/etc/chrony.conf` (`server time.cloudflare.com iburst`,
-  `pool 2.arch.pool.ntp.org iburst`, `minsources 2`, `maxupdateskew 100`,
-  `makestep 1.0 3`, `rtcsync`); `systemd-timesyncd` disabled, `chronyd` enabled
+  `system/etc/chrony.conf` (`server time.cloudflare.com iburst nts` — an
+  NTS-authenticated source, verified via `run0 chronyc -N authdata` (mode NTS,
+  128-bit key; plain `chronyc authdata` over UDP answers "501 Not authorised" —
+  query via the Unix socket under run0) — plus
+  `pool 2.arch.pool.ntp.org iburst` as an unauthenticated fallback,
+  `minsources 2`, `maxupdateskew 100`, `makestep 1.0 3`, `rtcsync`);
+  `systemd-timesyncd` disabled, `chronyd` enabled
   and synchronized (`chronyc tracking` / `timedatectl`). Ubuntu already uses
   Chrony with the tracked public-fallback source; no Ubuntu switch needed.
 - **Virtual console: built-in Linux VT/getty → `kmscon 10.1.3-1.1`.** Installed
@@ -65,9 +69,39 @@ trade away sudo's rule/auditing features for script incompatibilities;
 run0, homed) rather than dinit/runit/openrc; `dust`/`zoxide` are optional CLI
 tools rather than OS components.
 
-- PENDING(ubuntu, optional): kmscon VT console replacement (2026-12-25 r/linux ledger) — after confirming GDM is on tty2 or higher (`loginctl list-sessions`, `systemctl status gdm`), run `sudo apt-get install -y kmscon && sudo systemctl enable --now kmsconvt@tty1.service` (the unit falls back to getty on failure); undo with `sudo systemctl disable --now kmsconvt@tty1.service`. Added 2026-12-25.
+- PENDING(ubuntu, optional, review-corrected): kmscon VT console replacement —
+  **not applicable on Ubuntu 22.04**: kmscon is absent from the jammy archive
+  (it re-entered Ubuntu only with the 24.04 noble sync from Debian) and GDM
+  owns tty1 on Ubuntu (the session runs on tty2), so `kmsconvt@tty1` would
+  displace the login screen. If the base ever moves to 24.04+: `sudo
+  apt-get install -y kmscon && sudo systemctl enable --now
+  kmsconvt@tty3.service` (spare VT only; the unit falls back to getty on
+  failure); undo with `sudo systemctl disable --now kmsconvt@tty3.service`.
+  Added 2026-12-25, corrected after review the same day.
 - PENDING(ubuntu, optional): dbus-broker instead of dbus-daemon (2026-12-25 r/linux ledger) — `sudo apt-get install -y dbus-broker && sudo systemctl enable --now dbus-broker.service` (conflicts with `dbus.service`; check GlobalProtect/Ansible compatibility first; undo with `sudo systemctl disable --now dbus-broker.service && sudo systemctl enable --now dbus.service`). Added 2026-12-25.
 - Ubuntu classification note: `run0` is deferred because Ubuntu 22.04 ships systemd 249; Chrony and nftables-backed UFW are already the Ubuntu direction (`iptables -V` should report `nf_tables` — verify on host).
+
+CachyOS review pass (2026-12-25, after the switches above):
+
+- **Boot-wiring fix:** `getty@tty1.service` had stayed enabled
+  (`getty.target.wants/getty@tty1`) alongside the new `kmsconvt@tty1.service`,
+  so `getty.target` wanted both at boot and the `Conflicts=getty@tty1` line
+  made the winner a race. `run0 systemctl disable getty@tty1.service` was
+  applied; `kmsconvt@tty1` is now the only tty1 unit (the
+  `OnFailure=getty@tty1.service` fallback still works for a disabled unit).
+  Ubuntu does not need the equivalent: GDM owns tty1 there.
+- **`sudo` → `run0` completed for interactive use:** the CachyOS `mirror`,
+  `fixpacman` and `cleanup` zsh aliases now use `run0` (Ubuntu's `.zshrc`
+  keeps `sudo` — systemd 249 has no `run0`).
+- **Kept after review:** `logrotate` (its active timer rotates the
+  chrony/snapper/bootlog files in `/etc/logrotate.d` — do not remove);
+  `gpm` (required by `libnewt`); `dnsmasq` (explicitly installed, inactive,
+  referenced by nothing in the repo — an optional `pacman -Rns dnsmasq`
+  cleanup candidate, left to the user); `wofi` (both hosts use it, with a
+  customized launcher and power-menu; `fuzzel` is the more actively
+  maintained alternative but this is a preference switch — recorded, not
+  applied). `duf` is already installed for `du`; `dust`/`zoxide` remain
+  optional CLI niceties, not OS components.
 
 - `2026-12-24` (CachyOS pull classification): pulled `9475d1c` — Ubuntu-only
   (Meteor Lake i915 RC6-hold service, `pavucontrol.ini`, `apply-root-pending.sh`

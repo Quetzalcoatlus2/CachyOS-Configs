@@ -397,15 +397,22 @@ Component modernization 2026-12-25: following the r/linux thread
 three switches were made on CachyOS using `run0` (polkit-native elevation,
 replacing `sudo` for administrative commands on systemd 263; `sudo` remains for
 script compatibility and Ubuntu parity):
-1. `systemd-timesyncd` → `chrony` (`system/etc/chrony.conf`, two independent
-   NTP sources with `minsources 2` and `maxupdateskew 100` so a falseticker is
-   rejected — timesyncd does not do this; `chronyc tracking` reports
-   synchronized).
+1. `systemd-timesyncd` → `chrony` (`system/etc/chrony.conf`): an
+   NTS-authenticated `server time.cloudflare.com iburst nts` plus an
+   unauthenticated `2.arch.pool.ntp.org` pool fallback for networks that
+   block the NTS key exchange, with `minsources 2` and `maxupdateskew 100`
+   so a falseticker is rejected — timesyncd does none of this. Verified:
+   `run0 chronyc -N authdata` shows the NTS session (mode NTS, 128-bit
+   key) — plain `chronyc authdata` over UDP answers "501 Not authorised",
+   so query through the Unix socket under run0 — and `chronyc tracking` /
+   `timedatectl` report synchronized.
 2. Built-in Linux VT/getty → `kmscon` (`system/etc/kmscon/kmscon.conf`,
    10,000-line scrollback, DejaVu Sans Mono Unicode font;
    `kmsconvt@tty1.service` active with `OnFailure=getty@tty1.service`,
    `autovt@.service` repointed, `ly@tty2.service` untouched).
-3. `sudo` → `run0` for interactive/admin work (no setuid binary).
+3. `sudo` → `run0` for interactive/admin work (no setuid binary). The
+   `mirror`, `fixpacman` and `cleanup` zsh aliases were switched to `run0`
+   as well (CachyOS `.zshrc` only; Ubuntu's systemd 249 has no `run0`).
 
 Already-modern components verified against the thread: Limine bootloader,
 nftables-backed `iptables`, `dbus-broker` on both buses, systemd timers (no
@@ -423,3 +430,24 @@ failed with `` `name` must be at most 128 characters, got 250 `` from
 keep an Ubuntu switch ledger."), preserving the goal while staying under the
 128-character provider limit; the original was backed up to
 `/tmp/opencode/goal-objective-original.md`.
+
+Post-change review 2026-12-25: one real defect was found and fixed —
+`getty@tty1.service` had stayed enabled, so `getty.target` wanted both it and
+the new `kmsconvt@tty1.service` at boot and the unit's `Conflicts=getty@tty1`
+made the outcome a race; it is now disabled (`kmsconvt@tty1` is the only tty1
+unit, and the `OnFailure=getty@tty1.service` fallback still covers failures).
+The chrony NTS handshake was verified through the Unix socket (`run0 chronyc -N
+authdata`) after the plain `chronyc authdata` form was found to answer
+"501 Not authorised" over unprivileged UDP. Everything else checked clean:
+chrony synchronized, kmsconvt@tty1 active with tidy logs and `ly@tty2`
+untouched, terminfo for `TERM=kmscon` present, Waybar/Sway and all three
+Waybar emitters running, 0 failed units, 0 orphans, `pacman -Qkk` clean
+(chrony.conf's checksum note is the intentional `backup=` modification), live
+files identical to the repo, and no new goal-mode drain errors since the
+objective was shortened. Kept after review: `logrotate` (its timer rotates the
+chrony/snapper/bootlog configs in `/etc/logrotate.d`), `gpm` (required by
+libnewt), `dnsmasq` (explicitly installed but inactive and unreferenced —
+optional `pacman -Rns dnsmasq` cleanup, left to the user), and `wofi`
+(`fuzzel` is the more actively maintained launcher, but the launcher and
+power-menu are customized on both hosts; recorded as a preference switch, not
+applied).

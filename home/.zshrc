@@ -77,8 +77,8 @@ alias psmem10='ps auxf | sort -nr -k 4 | head -10'
 alias big="expac -H M '%m\t%n' | sort -h | nl"
 alias rip="expac --timefmt='%Y-%m-%d %T' '%l\t%n %v' | sort | tail -200 | nl"
 alias gitpkg='pacman -Q | grep -i "\-git" | wc -l'
-alias mirror='sudo cachyos-rate-mirrors'
-alias fixpacman='sudo rm /var/lib/pacman/db.lck'
-alias cleanup='sudo pacman -Rns $(pacman -Qtdq)'
+alias mirror='run0 cachyos-rate-mirrors'
+alias fixpacman='run0 rm /var/lib/pacman/db.lck'
+alias cleanup='run0 pacman -Rns $(pacman -Qtdq)'
 alias jctl='journalctl -p 3 -xb'
 alias tb='nc termbin.com 9999'
