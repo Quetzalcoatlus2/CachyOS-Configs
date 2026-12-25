@@ -397,15 +397,17 @@ Component modernization 2026-12-25: following the r/linux thread
 three switches were made on CachyOS using `run0` (polkit-native elevation,
 replacing `sudo` for administrative commands on systemd 263; `sudo` remains for
 script compatibility and Ubuntu parity):
-1. `systemd-timesyncd` → `chrony` (`system/etc/chrony.conf`): an
-   NTS-authenticated `server time.cloudflare.com iburst nts` plus an
-   unauthenticated `2.arch.pool.ntp.org` pool fallback for networks that
-   block the NTS key exchange, with `minsources 2` and `maxupdateskew 100`
-   so a falseticker is rejected — timesyncd does none of this. Verified:
-   `run0 chronyc -N authdata` shows the NTS session (mode NTS, 128-bit
-   key) — plain `chronyc authdata` over UDP answers "501 Not authorised",
-   so query through the Unix socket under run0 — and `chronyc tracking` /
-   `timedatectl` report synchronized.
+1. `systemd-timesyncd` → `chrony` (`system/etc/chrony.conf`): two
+   NTS-authenticated sources (`time.cloudflare.com`, `ptbtime1.ptb.de`)
+   plus an unauthenticated `2.arch.pool.ntp.org` pool fallback for
+   networks that block the NTS key exchange, with `minsources 1` — chrony
+   still runs its full falseticker/cluster tests across all sources, and
+   timesyncd has nothing comparable to NTS authentication. Verified live:
+   `run0 chronyc -N authdata` shows the NTS sessions (plain
+   `chronyc authdata` over UDP answers "501 Not authorised" — query
+   through the Unix socket under run0), `^*` selection of
+   `ptbtime1.ptb.de`, and `chronyc tracking` / `timedatectl` report
+   synchronized.
 2. Built-in Linux VT/getty → `kmscon` (`system/etc/kmscon/kmscon.conf`,
    10,000-line scrollback, DejaVu Sans Mono Unicode font;
    `kmsconvt@tty1.service` active with `OnFailure=getty@tty1.service`,
@@ -416,7 +418,9 @@ script compatibility and Ubuntu parity):
 
 Already-modern components verified against the thread: Limine bootloader,
 nftables-backed `iptables`, `dbus-broker` on both buses, systemd timers (no
-cron), `zlib-ng-compat`, PipeWire, snapper, micro/btop/bat/ripgrep/fd/eza/ss.
+cron), `zlib-ng-compat`, PipeWire, snapper. User tools in use: micro
+  (`EDITOR`), btop, eza (aliased over `ls`), bat (`MANPAGER`), ss; ripgrep,
+  fd and duf are installed but not aliased over grep/find/du.
 `iwd`, `doas`/`sudo-rs`, `systemd-homed`, and init-system alternatives were
 deliberately kept; the full per-component ledger and Ubuntu PENDING items are
 in `ubuntu-thinkpad/README.md` under "Component modernization ledger".
@@ -466,3 +470,19 @@ in use. The `dbus` package remains for the client libraries and `dbus-send`
 while `dbus-broker` serves both buses. The one true package-level swap,
 zlib → `zlib-ng-compat`, was already made by CachyOS itself. `pacman -Qdtq`
 reports zero orphans, so the switches left no leftover packages.
+
+Chrony follow-up fix 2026-12-25 (evening): a stability re-check found that
+after the NTS restart chrony had stopped disciplining the clock — the journal
+repeated "Can't synchronise: not enough selectable sources", `chronyc
+sources` showed no `*` selection, and the tracking Ref time had been frozen
+for ~40 minutes while the clock free-ran on the drift estimate. The
+`minsources 2` strictness could not be satisfied on this network (the pool
+entries sat at `?` and only one source was selectable at a time), so the
+config was relaxed to chrony's default `minsources 1`, the 100 ppm
+`maxupdateskew` tightening was dropped (default 1000), and a second
+NTS-authenticated source (`ptbtime1.ptb.de`, stratum 1) was added. After
+restart: `^*` selection within seconds, Ref time advancing across checks
+two minutes apart, zero "Can't synchronise" lines, and the clock slewing
+actively back into sync. Lesson recorded: a single `tracking` snapshot is
+not proof of healthy NTP — the reference time must be seen advancing over
+repeated checks.

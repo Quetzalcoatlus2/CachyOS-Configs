@@ -28,17 +28,19 @@ Switched on CachyOS (2026-12-25):
 
 - **Time sync: `systemd-timesyncd` → `chrony 4.9-1.1`.** Installed via
   `run0 /usr/bin/pacman -S --noconfirm chrony`; tracked config
-  `system/etc/chrony.conf` (`server time.cloudflare.com iburst nts` — an
-  NTS-authenticated source, verified via `run0 chronyc -N authdata` (mode NTS,
-  128-bit key; plain `chronyc authdata` over UDP answers "501 Not authorised" —
-  query via the Unix socket under run0) — plus
-  `pool 2.arch.pool.ntp.org iburst` as an unauthenticated fallback,
-  `minsources 2`, `maxupdateskew 100`, `makestep 1.0 3`, `rtcsync`);
-  `systemd-timesyncd` disabled **and masked** (it is a unit inside the
-  `systemd` package and cannot be uninstalled separately; masking matches
-  Ubuntu's own chrony practice), `chronyd` enabled
-  and synchronized (`chronyc tracking` / `timedatectl`). Ubuntu already uses
-  Chrony with the tracked public-fallback source; no Ubuntu switch needed.
+  `system/etc/chrony.conf` uses two NTS-authenticated sources
+  (`time.cloudflare.com`, `ptbtime1.ptb.de`; verify via
+  `run0 chronyc -N authdata` — plain `chronyc authdata` over UDP answers
+  "501 Not authorised", query via the Unix socket) plus an unauthenticated
+  `pool 2.arch.pool.ntp.org` fallback, `minsources 1` (the initial
+  `minsources 2` left chrony free-running on this network with
+  "not enough selectable sources" — fixed after live re-testing; see
+  `../README.md`), `makestep 1.0 3`, `rtcsync`; `systemd-timesyncd`
+  disabled **and masked** (it is a unit inside the `systemd` package and
+  cannot be uninstalled separately; masking matches Ubuntu's own chrony
+  practice), `chronyd` enabled and synchronized
+  (`chronyc tracking` / `timedatectl`). Ubuntu already uses Chrony with
+  the tracked public-fallback source; no Ubuntu switch needed.
 - **Virtual console: built-in Linux VT/getty → `kmscon 10.1.3-1.1`.** Installed
   with the chrony transaction; tracked `system/etc/kmscon/kmscon.conf` sets
   `sb-size=10000`, `font-name=DejaVu Sans Mono`, `xkb-layout=us`, `term=kmscon`.
@@ -60,7 +62,9 @@ dbus-daemon→dbus-broker 37 (system and user buses active);
 cron→systemd timers (`paccache`, `fstrim`, `btrfs-scrub`, `dotfiles-backup`;
 no cron daemon); zlib→`zlib-ng-compat 2.3.3`; PulseAudio→PipeWire 1.6.12;
 snapper/snap-pac/limine-snapper-sync instead of timeshift;
-nano→micro, top→btop, cat→bat, grep→ripgrep, find→fd, ls→eza, netstat→ss.
+nano→micro (`EDITOR`), top→btop, ls→eza (aliased), man pages→bat
+  (`MANPAGER`), netstat→ss; `ripgrep`, `fd` and `duf` are installed as modern
+  tools but not aliased over `grep`/`find`/`du`.
 
 Kept deliberately (with reasons): `iwd` is installed but not made the
 NetworkManager Wi-Fi backend — the thread itself notes upstream stalled, and
@@ -105,6 +109,20 @@ CachyOS review pass (2026-12-25, after the switches above):
   maintained alternative but this is a preference switch — recorded, not
   applied). `duf` is already installed for `du`; `dust`/`zoxide` remain
   optional CLI niceties, not OS components.
+
+Objective completion status (2026-12-25): every component switch the r/linux
+thread suggests that is applicable to CachyOS has been made or was already in
+place, each verified live (chrony with two NTS-authenticated sources — `^*`
+selection and advancing reference time confirmed over repeated checks,
+timesyncd disabled+masked, kmsconvt@tty1 active with getty@tty1 disabled and
+the OnFailure fallback kept, autovt repointed, run0 aliases live in `.zshrc`,
+chronyd/kmscon units enabled). The one remaining verification is the
+first-boot exercise of kmscon (Plymouth→kmscon handoff on tty1), which needs
+the pending reboot. For Ubuntu, this ledger is the deliverable: dbus-broker
+and PipeWire-audio are the actionable optional switches (with install,
+verify and undo commands above); kmscon is not applicable on 22.04; run0
+needs systemd 256+; chrony and the nftables-backed UFW are already Ubuntu's
+direction.
 
 - `2026-12-24` (CachyOS pull classification): pulled `9475d1c` — Ubuntu-only
   (Meteor Lake i915 RC6-hold service, `pavucontrol.ini`, `apply-root-pending.sh`
