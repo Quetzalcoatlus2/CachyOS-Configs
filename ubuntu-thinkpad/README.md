@@ -15,6 +15,60 @@ here. Any action a host still owes is a bullet starting `- PENDING(host):`
 with the exact command(s) and the date added; delete the bullet when done and
 record completion in a normal bullet.
 
+## Component modernization ledger (2026-12-25)
+
+Reference: r/linux discussion
+["What are some lesser known linux operating system components which have newer, better options? (like Pulseaudio/Pipewire, X11/Wayland)"](https://www.reddit.com/r/linux/comments/1ysu169/what_are_some_lesser_known_linux_operating_system/)
+(~743 upvotes, 151 comments). Top suggestions: GRUB→Limine/rEFInd/systemd-boot,
+iptables→nftables, dbus-daemon→dbus-broker, cron→systemd timers, sudo→run0/doas,
+kmscon over the built-in VT, chrony over `systemd-timesyncd` (false-ticker
+rejection), iwd, zlib-ng, and modern CLI tools.
+
+Switched on CachyOS (2026-12-25):
+
+- **Time sync: `systemd-timesyncd` → `chrony 4.9-1.1`.** Installed via
+  `run0 /usr/bin/pacman -S --noconfirm chrony`; tracked config
+  `system/etc/chrony.conf` (`server time.cloudflare.com iburst`,
+  `pool 2.arch.pool.ntp.org iburst`, `minsources 2`, `maxupdateskew 100`,
+  `makestep 1.0 3`, `rtcsync`); `systemd-timesyncd` disabled, `chronyd` enabled
+  and synchronized (`chronyc tracking` / `timedatectl`). Ubuntu already uses
+  Chrony with the tracked public-fallback source; no Ubuntu switch needed.
+- **Virtual console: built-in Linux VT/getty → `kmscon 10.1.3-1.1`.** Installed
+  with the chrony transaction; tracked `system/etc/kmscon/kmscon.conf` sets
+  `sb-size=10000`, `font-name=DejaVu Sans Mono`, `xkb-layout=us`, `term=kmscon`.
+  `kmsconvt@tty1.service` is active, `autovt@.service` and
+  `autovt@tty1.service` now point to `kmsconvt@.service`, and the unit's
+  `OnFailure=getty@tty1.service` keeps a safe getty fallback. `ly@tty2.service`
+  (the display manager) is untouched.
+- **Privilege escalation: `sudo` → `run0` for polkit-native elevation.**
+  systemd 263 provides `run0` (no setuid binary, same polkit/systemd IPC as
+  `systemd-run`, caches auth per session); used for all 2026-12-25 root actions
+  on CachyOS. `sudo` stays installed for script compatibility (`update-all.sh`,
+  `sync.sh deploy`, `sudo micro`) and Ubuntu parity. Ubuntu 22.04 has systemd
+  249 with no `run0`, so this is deferred there.
+
+Already using the newer option on CachyOS (verified 2026-12-25, no change):
+GRUB→Limine 12.12.0 (`default_entry: 2` = `linux-cachyos-rc`);
+iptables→nftables (`iptables v1.8.13 (nf_tables)`, `nftables 1:1.7`);
+dbus-daemon→dbus-broker 37 (system and user buses active);
+cron→systemd timers (`paccache`, `fstrim`, `btrfs-scrub`, `dotfiles-backup`;
+no cron daemon); zlib→`zlib-ng-compat 2.3.3`; PulseAudio→PipeWire 1.6.12;
+snapper/snap-pac/limine-snapper-sync instead of timeshift;
+nano→micro, top→btop, cat→bat, grep→ripgrep, find→fd, ls→eza, netstat→ss.
+
+Kept deliberately (with reasons): `iwd` is installed but not made the
+NetworkManager Wi-Fi backend — the thread itself notes upstream stalled, and
+`wpa_supplicant` plus `99-wifi-noscan.sh` is working; `doas`/`sudo-rs` would
+trade away sudo's rule/auditing features for script incompatibilities;
+`systemd-homed` would replace the intentional LUKS full-disk encryption
+(TPM2 enrollment remains an optional PENDING); init stays systemd 263 (timers,
+run0, homed) rather than dinit/runit/openrc; `dust`/`zoxide` are optional CLI
+tools rather than OS components.
+
+- PENDING(ubuntu, optional): kmscon VT console replacement (2026-12-25 r/linux ledger) — after confirming GDM is on tty2 or higher (`loginctl list-sessions`, `systemctl status gdm`), run `sudo apt-get install -y kmscon && sudo systemctl enable --now kmsconvt@tty1.service` (the unit falls back to getty on failure); undo with `sudo systemctl disable --now kmsconvt@tty1.service`. Added 2026-12-25.
+- PENDING(ubuntu, optional): dbus-broker instead of dbus-daemon (2026-12-25 r/linux ledger) — `sudo apt-get install -y dbus-broker && sudo systemctl enable --now dbus-broker.service` (conflicts with `dbus.service`; check GlobalProtect/Ansible compatibility first; undo with `sudo systemctl disable --now dbus-broker.service && sudo systemctl enable --now dbus.service`). Added 2026-12-25.
+- Ubuntu classification note: `run0` is deferred because Ubuntu 22.04 ships systemd 249; Chrony and nftables-backed UFW are already the Ubuntu direction (`iptables -V` should report `nf_tables` — verify on host).
+
 - `2026-12-24` (CachyOS pull classification): pulled `9475d1c` — Ubuntu-only
   (Meteor Lake i915 RC6-hold service, `pavucontrol.ini`, `apply-root-pending.sh`
   and ledger classifications); no CachyOS deployment required. The RC6 freeze

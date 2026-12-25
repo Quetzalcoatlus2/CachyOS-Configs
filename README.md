@@ -391,3 +391,35 @@ Brave windows via `swaymsg ... kill` and relaunched with
 rose from ~1.7 GiB to ~3.5 GiB, zram from 721 MiB to 282 MiB, and Brave's total
 PSS fell from ~3.1 GiB to ~2.0 GiB. The wrapper's cookie-key pinning and other
 flags are unchanged.
+
+Component modernization 2026-12-25: following the r/linux thread
+["What are some lesser known linux operating system components which have newer, better options?"](https://www.reddit.com/r/linux/comments/1ysu169/what_are_some_lesser_known_linux_operating_system/),
+three switches were made on CachyOS using `run0` (polkit-native elevation,
+replacing `sudo` for administrative commands on systemd 263; `sudo` remains for
+script compatibility and Ubuntu parity):
+1. `systemd-timesyncd` → `chrony` (`system/etc/chrony.conf`, two independent
+   NTP sources with `minsources 2` and `maxupdateskew 100` so a falseticker is
+   rejected — timesyncd does not do this; `chronyc tracking` reports
+   synchronized).
+2. Built-in Linux VT/getty → `kmscon` (`system/etc/kmscon/kmscon.conf`,
+   10,000-line scrollback, DejaVu Sans Mono Unicode font;
+   `kmsconvt@tty1.service` active with `OnFailure=getty@tty1.service`,
+   `autovt@.service` repointed, `ly@tty2.service` untouched).
+3. `sudo` → `run0` for interactive/admin work (no setuid binary).
+
+Already-modern components verified against the thread: Limine bootloader,
+nftables-backed `iptables`, `dbus-broker` on both buses, systemd timers (no
+cron), `zlib-ng-compat`, PipeWire, snapper, micro/btop/bat/ripgrep/fd/eza/ss.
+`iwd`, `doas`/`sudo-rs`, `systemd-homed`, and init-system alternatives were
+deliberately kept; the full per-component ledger and Ubuntu PENDING items are
+in `ubuntu-thinkpad/README.md` under "Component modernization ledger".
+
+OpenChamber/OpenCode error 2026-12-25: goal-mode requests on this session
+failed with `` `name` must be at most 128 characters, got 250 `` from
+`muse-ember-1.1-free` because the 257-character goal objective in
+`~/.config/openchamber/goals/ses_eb08110eaffeNFJ4G3x3iuk5F4.md` was passed as a
+`name` field by the goal runner. Shortened the objective file to 104 characters
+("Replace lesser-known Linux components with newer options per r/linux post;
+keep an Ubuntu switch ledger."), preserving the goal while staying under the
+128-character provider limit; the original was backed up to
+`/tmp/opencode/goal-objective-original.md`.
