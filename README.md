@@ -451,3 +451,18 @@ optional `pacman -Rns dnsmasq` cleanup, left to the user), and `wofi`
 (`fuzzel` is the more actively maintained launcher, but the launcher and
 power-menu are customized on both hosts; recorded as a preference switch, not
 applied).
+
+Old-option disposition 2026-12-25: the replaced components were not (and
+mostly cannot be) uninstalled, by design. `systemd-timesyncd` and
+`getty@.service` are units inside the `systemd` package, so removing them
+would mean removing systemd; timesyncd is now disabled **and masked**
+(symlink to /dev/null, the same belt-and-braces Ubuntu uses with chrony) and
+getty@tty1 is disabled while remaining available as the `OnFailure` fallback
+for kmscon. `sudo` stays installed because `update-all.sh`, `sync.sh deploy`
+and `sudo micro` still use it, and Ubuntu parity needs it there. The
+`iptables` package stays because UFW drives it, but it is the nf_tables-backed
+build (`iptables v1.8.13 (nf_tables)`), so the legacy xtables backend is not
+in use. The `dbus` package remains for the client libraries and `dbus-send`
+while `dbus-broker` serves both buses. The one true package-level swap,
+zlib → `zlib-ng-compat`, was already made by CachyOS itself. `pacman -Qdtq`
+reports zero orphans, so the switches left no leftover packages.

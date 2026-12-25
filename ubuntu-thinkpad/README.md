@@ -34,7 +34,9 @@ Switched on CachyOS (2026-12-25):
   query via the Unix socket under run0) — plus
   `pool 2.arch.pool.ntp.org iburst` as an unauthenticated fallback,
   `minsources 2`, `maxupdateskew 100`, `makestep 1.0 3`, `rtcsync`);
-  `systemd-timesyncd` disabled, `chronyd` enabled
+  `systemd-timesyncd` disabled **and masked** (it is a unit inside the
+  `systemd` package and cannot be uninstalled separately; masking matches
+  Ubuntu's own chrony practice), `chronyd` enabled
   and synchronized (`chronyc tracking` / `timedatectl`). Ubuntu already uses
   Chrony with the tracked public-fallback source; no Ubuntu switch needed.
 - **Virtual console: built-in Linux VT/getty → `kmscon 10.1.3-1.1`.** Installed
@@ -78,6 +80,7 @@ tools rather than OS components.
   kmsconvt@tty3.service` (spare VT only; the unit falls back to getty on
   failure); undo with `sudo systemctl disable --now kmsconvt@tty3.service`.
   Added 2026-12-25, corrected after review the same day.
+- PENDING(ubuntu, optional): PipeWire audio instead of PulseAudio (the r/linux thread's headline example; Ubuntu 22.04 still runs PulseAudio as the audio server — verify first with `pactl info | grep 'Server Name'`). Jammy recipe: `sudo apt-get install -y pipewire-audio-client-libraries wireplumber` (this pulls the pipewire-pulse replacement; confirm names with `apt-cache policy pipewire-pulse`), then `systemctl --user enable --now pipewire pipewire-pulse wireplumber && systemctl --user mask pulseaudio.service pulseaudio.socket`; verify `pactl info` reports "PulseAudio (on PipeWire ...)". Undo: `systemctl --user unmask pulseaudio.service pulseaudio.socket && systemctl --user disable --now pipewire pipewire-pulse wireplumber`. Lower priority than the GPU-freeze work; skip if it complicates the corporate image. Added 2026-12-25.
 - PENDING(ubuntu, optional): dbus-broker instead of dbus-daemon (2026-12-25 r/linux ledger) — `sudo apt-get install -y dbus-broker && sudo systemctl enable --now dbus-broker.service` (conflicts with `dbus.service`; check GlobalProtect/Ansible compatibility first; undo with `sudo systemctl disable --now dbus-broker.service && sudo systemctl enable --now dbus.service`). Added 2026-12-25.
 - Ubuntu classification note: `run0` is deferred because Ubuntu 22.04 ships systemd 249; Chrony and nftables-backed UFW are already the Ubuntu direction (`iptables -V` should report `nf_tables` — verify on host).
 
