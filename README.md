@@ -228,8 +228,9 @@ should be warning-free. Also noted 2026-12-10: the tracked sysctl sets
 `vm.swappiness = 180` but the effective runtime value is 150 and no setter
 was found in sysctl files, the kernel command line, zram-generator, or
 Ananicy rules — left documented rather than churned. Two kernels are
-installed (`linux-cachyos-rc`, currently booted and the intended default per
-the user, and `linux-cachyos-bore-lto`). Whole-system checks on 2026-12-11:
+installed (`linux-cachyos-rc`, the intended default per the user, and
+`linux-cachyos-bore-lto`; a later boot on 2026-12-23 selected `bore-lto` —
+see the 2026-12-25 live re-check at the end). Whole-system checks on 2026-12-11:
 `pacman -Qk` reports zero missing files (only unreadable-by-user paths);
 VAAPI hardware decode verified for H.264/HEVC/VP9 on the Raven GPU (VP8/AV1
 have no hardware path on this APU and fall back to CPU); interactive zsh
@@ -425,22 +426,31 @@ cron), `zlib-ng-compat`, PipeWire, snapper. User tools in use: micro
 deliberately kept; the full per-component ledger and Ubuntu PENDING items are
 in `ubuntu-thinkpad/README.md` under "Component modernization ledger".
 
-OpenChamber/OpenCode error 2026-12-25: goal-mode requests failed with
-`` `name` must be at most 128 characters, got 250 `` from
-`muse-ember-1.1-free` (plus a 10-try free-tier quota error on that model).
-The 257-character goal objective in
-`~/.config/openchamber/goals/ses_eb08110eaffeNFJ4G3x3iuk5F4.md` was initially
-suspected and shortened to 104 characters (original in
-`/tmp/opencode/goal-objective-original.md`), but the error kept recurring at
-16:15 and 16:20 UTC, proving the rejection is specific to the
-`muse-ember-1.1-free` gateway/model path rather than the objective length.
-Fix applied to OpenChamber settings (`~/.config/openchamber/settings.json` and
-`preferences.json`, backed up under
-`~/.local/state/cachyos-config-backups/20261225-172333-9Ghn9dOE/`): removed
-`muse-ember-1.1-free` from `favoriteModels` and `recentModels`, added it to
-`hiddenModels`, and set `defaultModel` to the working `opencode/hy4-flash-free`.
-No new OpenCode errors appeared in the following minutes; explicitly selecting
-that model later would still require recharging its free-tier quota.
+OpenChamber/OpenCode `muse-ember-1.1-free` error 2026-12-25: requests to
+`muse-ember-1.1-free` failed with `` `name` must be at most 128 characters,
+got 250 `` (HTTP 400 `invalid_request_error`, `param: name`). Root cause was
+a malformed historical tool call, not the model or the goal objective. On
+2026-12-24 18:49 UTC `opencode/hy4-flash-free` (high variant) emitted a
+250-character bash script as the tool name (ending in
+`</arg_value:6124c78e>`; part `chatcmpl-tool-9914c6597ddc3e61`, message
+`msg_2a96298f8001cYHcFMNjxqBOpS`, seq 51153). OpenCode recorded the failed
+call ("No tool named ... is currently available") but kept it in history, and
+the Responses adapter replayed it as a `function_call` item. A captured fork
+request had exactly one over-limit name field — `input[293].name`, length 250
+— and OpenCode logged `Invalid 'input[293].name': ... maximum length 128 ...
+got ... 250`. Muse's gateway rejects historical `function_call.name` longer
+than 128 characters, while the other models tolerated the bad history. The
+257-character goal objective was initially suspected and shortened to 104
+characters, but shortening had no effect and was wrong; the original wording
+is restored. Later compactions dropped the bad item from active context
+(latest keepID seq 54268 > 51153) and a fresh-session Muse request had already
+succeeded. The temporary mitigation that hid `muse-ember-1.1-free` was
+reverted: `hiddenModels` is empty in both settings and preferences, the model
+is back in favorites and recent, and `defaultModel` is restored to
+`opencode/deepseek-v4.1-flash-free`; backups are under
+`~/.local/state/cachyos-config-backups/20261225-193116-kDSlTZlz/`. A live
+re-test on Muse is currently blocked only by the exhausted free quota
+(HTTP 429 `FreeUsageLimitError`, reset expected ~19:55 UTC on 2026-12-25).
 
 Post-change review 2026-12-25: one real defect was found and fixed —
 `getty@tty1.service` had stayed enabled, so `getty.target` wanted both it and
@@ -493,3 +503,15 @@ two minutes apart, zero "Can't synchronise" lines, and the clock slewing
 actively back into sync. Lesson recorded: a single `tracking` snapshot is
 not proof of healthy NTP — the reference time must be seen advancing over
 repeated checks.
+
+Live re-check 2026-12-25 18:50 UTC: chrony is healthy (`^* ptbtime1.ptb.de`,
+tracking advancing, zero "Can't synchronise" since the 17:07 UTC restart), no
+failed units, `kmsconvt@tty1`/`ly@tty2` active, timesyncd masked and getty@tty1
+disabled. The running kernel is `7.4.0-1-cachyos-bore-lto` and `bootctl status`
+reports Current Entry `CachyOS.linux-cachyos-bore-lto` (booted 2026-12-23
+19:00 local), so the 2026-12-11 "rc currently booted" note and the 2026-12-20
+"reboot needed" reminder are superseded: the reboot happened but selected
+bore-lto (`linux-cachyos-rc 7.4.rc7-1` remains installed with its module tree).
+`/boot` and `/boot/limine.conf` are unreadable unprivileged, so the durable
+Limine `default_entry`/ESP state cannot be re-verified here without elevation,
+and kmscon's first-boot Plymouth→tty1 handoff still needs a reboot to test.
