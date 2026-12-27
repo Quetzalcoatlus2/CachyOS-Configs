@@ -582,16 +582,20 @@ stated fix threshold is CSME/PCODE firmware >= 18.1.18.2644 delivered through
 an OEM update, not a newer Ubuntu kernel or `xe`/`i915.enable_*` parameters —
 but this is vendor guidance, not a confirmed permanent fix: issue 14469 is
 still open, and Dec 2026 reports show the hang on newer kernels with old
-CSME (18.0.15.2515). Update 2026-12-28: the read-only ME check ran on the
+CSME (18.0.15.2515). Update 2026-12-27: the read-only ME check ran on the
 ThinkPad — active CSME is already **18.1.21.2911** (newest Corporate ME;
 fwupd reports "No updates available"). `fwupdmgr get-history` confirms
 that version was successfully installed **2026-09-18**, before both the
 Nov 17 and Dec 15 hangs; the Dec 15 crash therefore conclusively makes this
 laptop a counterexample to CSME >= 18.1.18.2644 being a sufficient or
-permanent fix on this hardware. No ME update remains to flash. The
-RC6-hold guard stays the primary mitigation; next steps are an upstream
-counterexample report and Lenovo/IT hardware diagnostics. Sources, affected
-models, Lenovo package details, and the IT escalation PENDING commands are
+permanent fix on this hardware. No ME update remains to flash. RC6 hold is
+a plausible workaround, but the Ubuntu agent still needs to verify the
+service is installed/active and that RC6 residency stops; it has not been
+shown to prevent a recurrence. Edge GPU-off is an app-specific exposure
+reduction, not a system fix, and its latest guard-gated wrapper deployment
+is pending verification. Next steps are RC6/Edge state verification, an
+upstream counterexample report, and Lenovo/IT hardware diagnostics. Sources,
+affected models, Lenovo package details, and IT escalation PENDING commands are
 recorded in `ubuntu-thinkpad/README.md`. No CachyOS files were changed by
 this research; the Ubuntu `i915-rc6-hold.service` guard remains a temporary
 workaround.

@@ -152,15 +152,16 @@ direction.
   proven fix on this laptop, and costs idle power. Check:
   `cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms` twice; the values must
   not change. Undo: `sudo systemctl disable --now i915-rc6-hold.service`.
-  If it still freezes with RC6 blocked, the remaining routes are a Lenovo
-  ME/PCODE firmware update or hardware diagnostics through IT. (The earlier
-  Ubuntu 24.04/newer-kernel idea is superseded by the 2026-12-27 research
-  below: if this is issue 14469, Intel's stated likely fix is Lenovo
-  CSME/PCODE >= 18.1.18.2644, not independently confirmed permanent.)
+  If it still freezes with RC6 blocked, the remaining routes are hardware
+  diagnostics through IT/Lenovo and reporting the dated counterexample
+  upstream; the latest ME firmware is already installed and no newer update
+  is available. The earlier Ubuntu 24.04/newer-kernel idea is superseded by
+  the research below; Intel's >=18.1.18.2644 CSME threshold did not prevent
+  recurrence on this laptop.
 - `2026-12-27`: **GPU freeze research: issue-14469 signature confirmed;
   Intel's CSME/PCODE >= 18.1.18.2644 threshold is vendor guidance, not a
-  confirmed permanent fix (ME version confirmed 2026-12-28: already
-  18.1.21.2911 — see the 2026-12-28 entries below).** Intel in
+  confirmed permanent fix (ME version confirmed 2026-12-27: already
+  18.1.21.2911 — see the 2026-12-27 entries below).** Intel in
   [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469)
   initially tied the GuC failure to a PCODE fix (released to OEMs April
   2025; it fixed the same symptoms on Windows, but Intel had no Linux
@@ -201,10 +202,11 @@ direction.
   original reporter reported ~6 months crash-free on unchanged firmware
   (driver changes suspected). At research time the Dec 15 hang could not
   refute the firmware fix because BIOS 1.21 does not update ME and the ME
-  version was unread; resolved 2026-12-28 (see the 2026-12-28 entries): the
-  active CSME is already 18.1.21.2911, so this laptop is a counterexample
-  to the threshold being a permanent fix, subject only to the flash-date
-  check. What did not fix it: BIOS 1.19/1.21 alone, Ubuntu
+  version was unread; resolved 2026-12-27 (see the 2026-12-27 entries): the
+  active CSME is already 18.1.21.2911, installed successfully on Sep 18
+  before both hangs, so this is a confirmed counterexample to the threshold
+  being a sufficient/permanent fix on this laptop. What did not fix it: BIOS
+  1.19/1.21 alone, Ubuntu
   24.04/HWE kernels (6.14–6.17 and 7.0 still reproduce), `xe` (worse on
   some models), `i915.enable_guc=0/2` (some MTL laptops fail to boot),
   `i915.enable_dc=0` and `i915.enable_psr=0` (PSR was off for the Dec 15
@@ -241,7 +243,7 @@ direction.
   PENDING items below. Only `ubuntu-thinkpad/README.md` and `README.md`
   changed; no CachyOS or system files changed (no deploy), and no firmware
   was flashed. Ubuntu's next step, the read-only ME/LVFS check, was run by
-  the owner on 2026-12-28 (see the 2026-12-28 entries): the ME is already
+  the owner on 2026-12-27 (see the 2026-12-27 entries): the ME is already
   at the latest 18.1.21.2911, so no fwupd/Windows ME update remains.
 - `2026-12-27` (evidence upload completed): the owner pushed `5ba0de7`
   (`gpu-crash/`: Nov 17 boot logs plus a 328-request, Oct 29–Dec 27 Copilot
@@ -257,7 +259,7 @@ direction.
   entries are only `recover`/`try again` with no further conclusion.
   Evidence findings are folded into the Dec 15/22/27 entries above and below.
   No CachyOS deployment was needed.
-- `2026-12-28`: **ME/BIOS check completed (owner ran it on the Ubuntu
+- `2026-12-27`: **ME/BIOS check completed (owner ran it on the Ubuntu
   host) — both firmwares are already the latest published.**
   `cat /sys/class/mei/mei0/fw_ver` prints `0:18.1.21.2911` (active code),
   `0:18.1.21.2911` (recovery) and `0:18.0.5.2141` (FITC — the factory
@@ -275,9 +277,9 @@ direction.
   18.0.5.2141 shows the ME was field-updated after 2026-06-30 (the first
   1.21.2911 LVFS publication); the exact flash date is the remaining
   unknown (PENDING below). No firmware was flashed by this check.
-- `2026-12-28`: **Counterexample to Intel's CSME >= 18.1.18.2644 fix
+- `2026-12-27`: **Counterexample to Intel's CSME >= 18.1.18.2644 fix
   threshold — this laptop hit the issue-14469 signature with the "fixed"
-  CSME already installed (confirmed by fwupd history on 2026-12-28).**
+  CSME already installed (confirmed by fwupd history on 2026-12-27).**
   `fwupdmgr get-history` records the Corporate ME update from 18.0.15.2515
   to 18.1.21.2911 as **Success on 2026-09-18 13:09:07** — before both the
   Nov 17 and Dec 15 crashes. The exact signature (42 TLB invalidation
@@ -297,11 +299,11 @@ direction.
   hyper-threading (X-m7 reported ~2 months clean on unchanged firmware).
   The Dec 22 suspend-path freeze is tracked separately and, per the P1 Gen 7
   reporter, may persist even if TLB hangs stop.
-- `2026-12-28`: collected the live CachyOS `home/.config/sway/config` —
+- `2026-12-27`: collected the live CachyOS `home/.config/sway/config` —
   the user added LocalSend and KDE Connect autostart entries on 2026-12-27
   (15:26), so the live version is intended and is now tracked. CachyOS-only
   change; no Ubuntu deployment required.
-- `2026-12-28`: **fwupd history dates the ME upgrade; counterexample is
+- `2026-12-27`: **fwupd history dates the ME upgrade; counterexample is
   final.** `fwupdmgr get-history` shows Intel Management Engine, previous
   `0.15.2515` (CSME 18.0.15.2515), Update State `Success`, Last modified
   **2026-09-18 13:09:07**, target `1.21.2911` (CSME 18.1.21.2911,
@@ -328,6 +330,52 @@ direction.
   CPU microcode. The apparent zsh `parse error near newline` preceded the
   command output, but `fwupdmgr get-history` and the journal query did run
   and returned the evidence above; it did not invalidate these results.
+- `2026-12-27` (complete GPU handoff for the Ubuntu agent): **Confirmed:
+  the laptop reproduces issue 14469's exact GuC TLB-timeout/GPU-HANG
+  signature even though Corporate CSME 18.1.21.2911 was successfully
+  installed 2026-09-18, before both Nov 17 and Dec 15 crashes.** This is a
+  same-machine counterexample to the Intel `>=18.1.18.2644` threshold being
+  sufficient/permanent; current fwupd reports no newer ME or BIOS update.
+  Nothing was flashed during this investigation. Current research and raw
+  evidence are in `gpu-crash/` and `crash-logs/`; the Dec 22 hibernate/xHCI
+  freeze remains a separate, unconfirmed i915 event.
+  **RC6 mitigation status:** `i915-rc6-hold.service` is only a proposed
+  workaround (keep `forcewake_user` open to block RC6); repository
+  `PENDING(ubuntu)` still asks to run `sudo bash
+  ubuntu-thinkpad/apply-root-pending.sh`. No fresh owner output confirms
+  that service is installed/active on the ThinkPad. First check
+  `systemctl is-active i915-rc6-hold.service` and compare
+  `/sys/class/drm/card*/gt/gt*/rc6_residency_ms` across 5 seconds. A stable
+  residency value confirms the guard is holding RC6, **not** that it
+  prevents future hangs. It has an idle-power cost; disable with
+  `sudo systemctl disable --now i915-rc6-hold.service` if needed.
+  **Edge GPU-off status:** Edge's profile was confirmed GPU acceleration
+  `false` on Dec 22, and isolated wrapper launches did start with GL
+  disabled/no Intel rendering at startup; neither was an endurance test or
+  proof of whole-system protection. A Dec 8 freeze log identified an Edge
+  fence (`msedge`) before the i915 hang, making software rendering a
+  reasonable app-specific precaution, not a fix for other GPU clients. The
+  Dec 27 wrapper now allows hardware acceleration only when the RC6 guard
+  is active; otherwise it forces `--disable-gpu` and disables accelerated
+  encode/decode. The repo still has `PENDING(ubuntu)` to install/verify
+  that wrapper and restore Edge's own acceleration preference for Meet
+  WebGL backgrounds. Thus the current live wrapper/profile state is not
+  confirmed; if Edge's profile remains off, Meet backgrounds will not work.
+  Do not enable Edge GPU acceleration until the guard is active and
+  residency is verified. `EDGE_DISABLE_GPU=1` is the software fallback;
+  `EDGE_ENABLE_GPU=1` is diagnostic-only, bypasses the guard, and is not
+  recommended for routine use.
+  **Other unproven ideas:** Balanced/non-Performance power profile and
+  `intel_pstate=passive` plus BIOS-disabled hyper-threading are anecdotes,
+  not confirmed mitigations; don't bundle them as a fix. CPU microcode
+  `3.20260210` was already installed during both hangs. Newer kernels are
+  not a guaranteed solution; issue 14469 remains open. Next practical work:
+  verify RC6 service/residency, decide whether to test Edge with the guard,
+  submit the counterexample to upstream (owner posts; no post has been
+  submitted here), and escalate to Lenovo/IT for hardware diagnostics—not
+  another CSME flash. The owner's `zsh: parse error near newline` appeared
+  before the latest commands, but `fwupdmgr get-history` and the journal
+  query both ran and returned the evidence above.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
@@ -609,7 +657,7 @@ direction.
   will not work); use `EDGE_DISABLE_GPU=1` or turn Edge's system setting off
   for an emergency software fallback. If a freeze recurs, keep
   `sudo journalctl -k -b -1` locally with sudo, retain the log for diagnosis,
-  and continue via the firmware-check and IT escalation PENDING items in this
+  and continue via the RC6-service verification and IT escalation PENDING items in this
   ledger. Added 2026-12-27.
 - PENDING(ubuntu): **escalate the GPU freeze to IT / Lenovo support with the
   counterexample evidence** — give IT the exact ThinkPad model (T16 Gen 3
@@ -628,7 +676,7 @@ direction.
   with an idle-power cost; a custom kernel re-adding `i915.enable_rc6`
   is a heavier fallback. Do not share LUKS/TPM/disk passphrases; raw
   crash logs are tracked in `crash-logs/` and `gpu-crash/`. Added
-  2026-12-15; updated 2026-12-27 and 2026-12-28.
+  2026-12-15; updated 2026-12-27 and 2026-12-27.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate
