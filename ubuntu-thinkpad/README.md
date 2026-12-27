@@ -301,13 +301,46 @@ direction.
   the user added LocalSend and KDE Connect autostart entries on 2026-12-27
   (15:26), so the live version is intended and is now tracked. CachyOS-only
   change; no Ubuntu deployment required.
-- PENDING(ubuntu): **record when the ME/BIOS were last flashed** — run
-  `fwupdmgr get-history` and record the dated fwupd transactions for the
-  Intel Management Engine and System Firmware devices (no serial
-  numbers). If it shows no ME transaction, the ME was updated from
-  Windows by IT or alongside a BIOS flash; ask IT for the date. Decide:
-  ME at >= 18.1.18.2644 on or before 2026-12-15 makes the counterexample
-  entry above final. Added 2026-12-28.
+- `2026-12-28`: **flash-date forensics (owner's follow-up output).**
+  `sudo journalctl -u fwupd` (Dec 22–27) shows only metadata refreshes and
+  read-only queries (`get-devices`, `get-history`, `refresh --force`) —
+  no fwupd install/activate transactions in that window, consistent with
+  both firmwares already at their latest. The owner's `fwupdmgr
+  get-history` call (2026-12-27 16:35) is confirmed in that journal but
+  its output is not yet recorded. dpkg/apt history (via
+  `zgrep intel-microcode`) starts with the OS image on 2026-04-22, when
+  `intel-microcode` 3.20240813 was installed and upgraded the same day
+  to **3.20260210** (Intel's 2026-02 CPU microcode), with nothing newer
+  since — so both crashes (Nov 17, Dec 15) ran with 2026-02 CPU
+  microcode and "update the CPU microcode" is closed as a fix candidate.
+  dmidecode reconfirms BIOS `N47ET32W` (1.21, built 2026-11-17, EC 1.16).
+  `journalctl --list-boots` shows system journal retention back to
+  2026-12-09 10:49 (boot -9), so the Dec 10–15 window in which BIOS
+  1.19→1.21 was flashed is still queryable (the Dec 27 `journalctl -u
+  fwupd` paste was scroll-truncated at Dec 22, starting mid-line). The
+  `Update State: Success` shown for both devices is the ESRT
+  last-attempt status and carries no timestamp. ME firmware never
+  appears in dpkg/apt logs (not an OS package); only fwupd history,
+  Windows event logs, or IT can date it. The 18-vs-7 "devices are
+  updatable" fluctuation across refreshes is lvfs/lvfs-testing metadata
+  coverage noise, not installs.
+- PENDING(ubuntu): **record when the ME/BIOS were last flashed** — the
+  owner ran `fwupdmgr get-history` on 2026-12-27 16:35 but its output is
+  still unrecorded; paste any dated Intel Management Engine / System
+  Firmware transactions here. Then check the BIOS 1.21 flashing window:
+  `sudo journalctl _COMM=fwupdmgr --since "2026-12-01" --no-pager |
+  grep -viE 'refresh|get-'` — any `fwupdmgr update/install` invocation
+  appears there with a date, while the hourly refresh noise is filtered
+  out (the Dec 10–15 unit journal is also still on disk per
+  `--list-boots`). If both checks are empty, fwupd never flashed
+  anything on this OS install (installed 2026-04-22), so the BIOS 1.21
+  and ME 18.1.21.2911 flashes came from Windows/IT tooling — ask IT for
+  the fleet firmware push date (BIOS 1.21's N47UJ readme requires MEFW
+  >= 18.0.15.2515 applied first, so the ME was at least at that level
+  before the Dec 15 crash; the flashes most plausibly share the early
+  Dec BIOS window). ME at >= 18.1.18.2644 on or before 2026-12-15 makes
+  the counterexample entry above final. No serial numbers. Added
+  2026-12-28.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
