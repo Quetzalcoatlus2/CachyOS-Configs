@@ -135,8 +135,15 @@ direction.
   applies the battery helper, root Micro and LLMNR items. Added 2026-12-22.
 - `2026-12-22`: another hard freeze (boot ended abruptly at 12:21 on kernel
   `6.8.0-149`; `6.8.0-163` was installed afterwards and its changelog shows no
-  Meteor Lake GT/GuC/forcewake fix). Its kernel log was not readable without
-  sudo, so the i915 signature for this one is not yet confirmed. Workaround
+  Meteor Lake GT/GuC/forcewake fix). The collected kernel log is now tracked at
+  `crash-logs/freeze-2026-12-22-kernel.log` (BIOS 1.21, `i915.enable_psr=0`):
+  it has no `GPU HANG`, no forcewake timeout, no `GT0: GUC: TLB invalidation`
+  line, no GuC failure and no soft lockup. At 12:20:13 a direct hibernation
+  attempt failed after snapshot allocation because `xhci_hcd` returned `-16`
+  (`failed to freeze async`); it exited at 12:20:43, fell back to s2idle,
+  resumed at 12:20:46, and the log stops at 12:21:06 during Wi-Fi
+  re-authentication. This is **not confirmed as the same i915/GuC hang**; it
+  points to a suspend/hibernate path anomaly or an unlogged freeze. Workaround
   chosen: block RC6 by holding i915's debugfs `forcewake_user` open. Upstream
   [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469),
   as summarized in
@@ -151,20 +158,27 @@ direction.
   below: if this is issue 14469, the permanent fix is Lenovo CSME/PCODE >=
   18.1.18.2644.)
 - `2026-12-27`: **GPU freeze research: probable root cause and permanent fix
-  (match unconfirmed).** Intel in
+  (issue-14469 signature confirmed; ME/PCODE version unverified).** Intel in
   [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469)
   identified the GuC dying while waking the GPU from RC6; the fix is in
   PCODE, which Intel packages in OEM firmware (Lenovo's ME updates; its
   readme lists PCODE/DCODE fields), not in a kernel driver. Required
   version: **CSME >= 18.1.18.2644**.
-  **Evidence gap:** the repository contains only README summaries, not the
-  user's full crash logs. The recorded Dec 8 signature has forcewake/GuC
-  failures, `GPU HANG`, a soft lockup and failed GuC reinitialization, but it
-  does not record a `GT0: GUC: TLB invalidation response timed out` line, and
-  Dec 22's log is still unconfirmed. Confirm the exact signature from the
-  uploaded logs (PENDING below) before treating issue 14469 / CSME >=
-  18.1.18.2644 as proven on this laptop; other i915/GuC hang causes remain
-  possible.
+  **Evidence status:** raw logs are now tracked at `gpu-crash/` (Nov 17 crash)
+  and `crash-logs/` (Dec 15 crash and Dec 22 boot). The exact
+  `GT0: GUC: TLB invalidation response timed out` line appears on Nov 17
+  15:12:59–15:15:10 on BIOS 1.19, kernel `6.8.0-149` (48 lines, seqnos
+  3705080–3705127) and on Dec 15 11:09:09–11:11:11 on BIOS 1.21 with
+  `i915.enable_psr=0` and `iommu=pt` (42 lines, seqnos 11397460–11397501).
+  Both boots show the same failure chain: forcewake acknowledgment timeouts,
+  `GPU HANG: ecode 12:0:00000000`, a soft lockup, chip-reset timeouts,
+  `MIA core expected to be in reset`, failed uC WOPCM init, `__uc_sanitize`
+  warnings and `GuC initialization failed -EINVAL`. This confirms the
+  issue-14469 signature on this laptop across two boots and BIOS 1.19/1.21;
+  `i915.enable_psr=0` did not prevent the Dec 15 hang. The Dec 8 boot log was
+  not uploaded and the Dec 22 log lacks the signature. The laptop's Intel
+  ME/PCODE version was never captured in the logs and is still the missing
+  fact before claiming the CSME >= 18.1.18.2644 permanent fix.
   [Launchpad 2085434](https://bugs.launchpad.net/ubuntu/+source/linux-signed-oem-6.8/+bug/2085434)
   tracks the same i915 signature on Meteor Lake across multiple users
   (ThinkPad X1 Carbon Gen 12, E14 Gen 6 on BIOS 1.21, ThinkBook 14 G7 IML,
@@ -176,9 +190,10 @@ direction.
   18.0.15.2515 did not fix them. What does not fix it: Ubuntu 24.04/HWE
   kernels (6.14–6.17 and 7.0 still reproduce), the `xe` driver (worse on
   some models), `i915.enable_guc=0/2` (some MTL laptops fail to boot),
-  `i915.enable_dc=0` and `i915.enable_psr=0` (PSR is already off here);
-  disabling VT-d only reduced how often it froze. Lenovo ME packages are
-  normally Windows-only installers: P1 Gen 7 `N48RG03W` = 18.1.18.2724 and
+  `i915.enable_dc=0` and `i915.enable_psr=0` (PSR was off for the Dec 15
+  crash and it still hung); disabling VT-d only reduced how often it froze.
+  Lenovo ME packages are normally Windows-only installers: P1 Gen 7
+  `N48RG03W` = 18.1.18.2724 and
   `N48RG04W` = 18.1.21.2911 (requires BIOS >= N48ET32W); E14 Gen 6 /
   E16 Gen 2 / R14 Gen 6 `R2JMG18W_v2` = 18.1.21.2911. LVFS metadata checked
   on 2026-12-27 had no E14 Gen 6/P1 Gen 7 ME update, though LVFS has served
@@ -189,40 +204,37 @@ direction.
   re-adding `i915.enable_rc6` (e.g.
   [linux-okhsunrog-lts](https://github.com/okhsunrog/linux-okhsunrog-lts)),
   neither installed.
-- PENDING(ubuntu): **upload all crash logs, investigation results and
-  countermeasures** — the repository holds only README summaries, not the
-  full crash evidence collected by the user. Inventory `ls -la ~/crash-logs`,
-  copy the user's collected logs, screenshots and notes (ask the user for
-  any paths outside `~/crash-logs`), and export the affected boot kernel
-  logs: `sudo journalctl --list-boots --no-pager`; then for each crash boot
-  `sudo journalctl -k -b <BOOT_ID> --no-pager -o short-precise >
-  ubuntu-thinkpad/crash-evidence/kernel-<BOOT_ID>.log` (the Dec 22 boot is
-  `557d7872dcff458699aa196241dcb224`). Add
-  `ubuntu-thinkpad/crash-evidence/README.md` with the crash timeline, exact
-  relevant lines (`grep -nE 'i915|xe |GPU HANG|GUC|GuC|TLB|forcewake|RC6|lockup'`),
-  kernel/BIOS versions, every countermeasure tried and its outcome, and
-  whether `GT0: GUC: TLB invalidation response timed out` actually appears.
-  This repository is public: redact hostname, username, serial numbers,
-  MAC/IP addresses, VPN/corporate paths and personal data before committing;
-  keep unredacted originals local unless the user explicitly approves
-  publishing them or makes the repo private. Commit and push, then update
-  the 2026-12-27 research bullet with the confirmed signature or alternative
-  diagnosis. Added 2026-12-27.
-- PENDING(ubuntu): **check exact ThinkPad model and Intel ME/PCODE firmware**
-  — run:
-  `cat /sys/class/dmi/id/product_name /sys/class/dmi/id/product_version /sys/class/dmi/id/bios_version /sys/class/dmi/id/board_version`;
-  `cat /sys/class/mei/mei0/fw_ver`;
-  `fwupdmgr get-devices`; `fwupdmgr get-updates`. Record the model, BIOS and
-  ME/PCODE versions in this ledger (no serial numbers or raw logs). The ME
-  firmware must be `>= 18.1.18.2644`; if `mei0` is missing, read the Intel
-  Management Engine version from `fwupdmgr get-devices` (fwupd may shorten
-  18.x to a 0.x/1.x display value; confirm the four-part version). If older
-  than 18.1.18.2644, hand the exact model and versions to IT/Lenovo support
-  (see the IT escalation PENDING below) and re-check
-  `fwupdmgr get-updates` periodically. Lenovo ME/PCODE packages are normally
-  Windows-only installers, or an LVFS/fwupd update when offered for that
-  model; do not flash a package for a different model and never share
-  LUKS/TPM/disk passphrases. Added 2026-12-27.
+- `2026-12-27` (evidence upload completed): the owner pushed `5ba0de7`
+  (`gpu-crash/`: Nov 17 boot logs plus a 328-request, Oct 29–Dec 27 Copilot
+  export) and `8fd9f5f` (`crash-logs/`: full Dec 15 incident capture, Dec 22
+  kernel log, process/Edge/PCI snapshots and incident summary). Pulled
+  fast-forward `db8b46c` → `8fd9f5f`; `bash sync.sh check` exited 0 and
+  validated 128 tracked files, with 123/127 deployed CachyOS files matching
+  live, 0 drift and 4 root-only files UNVERIFIED. The owner directed that the
+  raw logs stay unredacted and the repository remain public, so the earlier
+  upload/redaction instruction was resolved without redaction. The Copilot
+  export records the countermeasure history (BIOS 1.18→1.19→1.21, kernel
+  149→163, PSR drop-in, Edge GPU-off, RC6-hold) and its final Dec 23–27
+  entries are only `recover`/`try again` with no further conclusion.
+  Evidence findings are folded into the Dec 15/22/27 entries above and below.
+  No CachyOS deployment was needed.
+- PENDING(ubuntu): **check Intel ME/PCODE firmware version** — model and BIOS
+  are now confirmed from the tracked DMI/PCI data: ThinkPad T16 Gen 3
+  (`21MQS3MC02`), BIOS `N47ET32W` (1.21, 2026-11-17), EC `N47HT26W`, MEI
+  `0000:00:16.0` (`8086:7e70`, driver `mei_me`). No log records the ME/PCODE
+  version; the journal only shows `fwupdmgr` metadata refreshes (7 devices
+  updatable, 4 supported with published updates, no ME version). Run on
+  Ubuntu: `cat /sys/class/mei/mei0/fw_ver`; `fwupdmgr get-devices`;
+  `fwupdmgr get-updates`; record the four-part ME/PCODE version in this
+  ledger (no serial numbers). The ME firmware must be `>= 18.1.18.2644`; if
+  `mei0` is missing, read the Intel Management Engine version from
+  `fwupdmgr get-devices` (fwupd may shorten 18.x to a 0.x/1.x display value;
+  confirm the four-part version). If older than 18.1.18.2644, hand the exact
+  model and versions to IT/Lenovo support (see the IT escalation PENDING
+  below) and re-check `fwupdmgr get-updates` periodically. Lenovo ME/PCODE
+  packages are normally Windows-only installers, or an LVFS/fwupd update when
+  offered for that model; do not flash a package for a different model and
+  never share LUKS/TPM/disk passphrases. Added 2026-12-27.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
@@ -270,7 +282,8 @@ direction.
   responding, the rcs0 heartbeat stopped, and GuC reinitialization failed
   during recovery. This identifies a graphics driver/device hang, not
   which component triggered it. No kernel or firmware parameters changed.
-  Keep raw crash dumps and corporate logs off this repository.
+  The Dec 15 raw crash logs were later tracked under `crash-logs/` (added
+  2026-12-27 at the owner's direction).
 - APT restart safety, `2026-12-14`: the user D-Bus service was stopped
   during the old per-service restart flow, immediately before the session
   ended. The updater now automatically restarts only affected Tracker
@@ -502,8 +515,8 @@ direction.
   falls back to the software GPU (WebGL2 unavailable, so Meet backgrounds
   will not work); use `EDGE_DISABLE_GPU=1` or turn Edge's system setting off
   for an emergency software fallback. If a freeze recurs, keep
-  `sudo journalctl -k -b -1` locally with sudo, do not commit raw logs, and
-  continue via the firmware-check and IT escalation PENDING items in this
+  `sudo journalctl -k -b -1` locally with sudo, retain the log for diagnosis,
+  and continue via the firmware-check and IT escalation PENDING items in this
   ledger. Added 2026-12-27.
 - PENDING(ubuntu): **escalate the GPU freeze to IT / Lenovo support for the
   permanent firmware fix** — first run the model/ME check PENDING item above
@@ -515,8 +528,9 @@ direction.
   that `i915-rc6-hold.service` is only a temporary RC6-blocking workaround
   with an idle-power cost and does not fix the firmware bug; a custom kernel
   re-adding `i915.enable_rc6` is a heavier fallback if no firmware is
-  available. Do not share LUKS/TPM/disk passphrases or commit raw
-  crash/corporate logs. Added 2026-12-15; updated 2026-12-27.
+  available. Do not share LUKS/TPM/disk passphrases; raw crash logs are
+  tracked in `crash-logs/` and `gpu-crash/`. Added 2026-12-15; updated
+  2026-12-27.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate
@@ -920,8 +934,9 @@ gzip -dc /path/to/ubuntu-thinkpad/patches/waybar-hover-tooltips.patch.gz | git a
 meson compile -C build
 ```
 
-Build artifacts, private build tools, crash dumps, and diagnostic logs are not
-included here. Installing these configs alone does not build their prerequisites.
+Build artifacts and private build tools are not included here; raw diagnostic
+logs are tracked separately at `../crash-logs/` and `../gpu-crash/`. Installing
+these configs alone does not build their prerequisites.
 
 ## Locking and idle
 
