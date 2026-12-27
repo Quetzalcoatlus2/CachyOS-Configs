@@ -79,6 +79,13 @@ alias rip="expac --timefmt='%Y-%m-%d %T' '%l\t%n %v' | sort | tail -200 | nl"
 alias gitpkg='pacman -Q | grep -i "\-git" | wc -l'
 alias mirror='run0 cachyos-rate-mirrors'
 alias fixpacman='run0 rm /var/lib/pacman/db.lck'
-alias cleanup='run0 pacman -Rns $(pacman -Qtdq)'
+function cleanup {
+  local -a orphans=(${(f)"$(pacman -Qtdq)"})
+  if (( ! ${#orphans} )); then
+    print 'No orphaned packages to remove.'
+    return 0
+  fi
+  run0 pacman -Rns -- "${orphans[@]}"
+}
 alias jctl='journalctl -p 3 -xb'
 alias tb='nc termbin.com 9999'

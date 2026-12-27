@@ -546,3 +546,26 @@ SwiftShader WebGL2 only. The wrapper needed no change (it forces neither GPU
 nor software rendering): if the error recurs, fully quit and relaunch Brave
 (or reboot) so a stale GPU-crash-fallback process is replaced, then check
 `brave://gpu` and the GPU process command line; do not add `--disable-gpu`.
+
+Maintenance pass 2026-12-27 (afternoon): no failed system or user units, zero
+orphan packages, and `checkupdates`/`paru -Qua` report zero pending updates
+(the only boot error is the harmless `virt/tdx: TDX not supported by the host
+platform` line). The recurring paru clone-cache regrowth was traced to the
+native/nightly AUR builds keeping every downloaded upstream artifact as
+untracked files: `~/.cache/paru/clone` had reached 3.7 GiB (2.1 GiB /
+30 files in `firefox-nightly-bin`, 1.1 GiB / 6 files in `brave-nightly-bin`,
+548 MiB / 2 files in `visual-studio-code-insiders-bin`). `CleanAfter` was
+added to the tracked `home/.config/paru/paru.conf` (and deployed live) so paru
+removes untracked files after each successful installation while keeping the
+clone repositories/directories; the existing 38 untracked artifacts were
+cleared with `git clean -fd` per clone after confirming paru/makepkg were
+idle. The clone cache shrank to 5.5 MiB (PKGBUILDs and other tracked files
+intact), and `/` free space rose from 65 GiB to 69 GiB (71% used). `paru -Q`
+parses the updated config without warnings. `paru -Sc` remains the explicit
+manual cleanup for cached AUR packages and untracked files (as the
+`Package cache` note in `update-all.sh` says); `CleanAfter` only removes
+untracked files after a successful install. Also fixed the `cleanup` alias in
+the tracked `home/.zshrc` (deployed live): it is now a function that prints a
+message when `pacman -Qtdq` is empty instead of running `pacman -Rns` with no
+targets, and passes orphan package names as separate arguments (verified with
+zero- and two-orphan stubs). `zsh -n` and ShellCheck pass.
