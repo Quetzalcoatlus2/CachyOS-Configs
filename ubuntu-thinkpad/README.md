@@ -387,8 +387,47 @@ direction.
   recent GPU crashes and no observed Intel rendering/video work at startup.
   This was not a Meet endurance test or an i915 driver fix.
 - Edge graphics acceleration: confirmed off on `2026-12-22` (profile
-  preference `false`, running GPU process has `--use-gl=disabled`). Keep it
-  off until the RC6 workaround has proven itself.
+  preference `false`, running GPU process has `--use-gl=disabled`). The
+  2026-12-27 entry below supersedes the keep-it-off policy now that Meet
+  backgrounds require WebGL2 and the wrapper can gate GPU use on the RC6
+  guard.
+- `2026-12-27`: Google Meet background blur/effects failed because the Edge
+  wrapper forced `--disable-gpu` (WebGL2 unavailable). The tracked wrapper
+  now uses hardware acceleration only while `i915-rc6-hold.service` is
+  active; when the guard is absent/inactive it keeps the software-GPU flags
+  (`--disable-gpu --disable-accelerated-video-decode
+  --disable-accelerated-video-encode`). `EDGE_DISABLE_GPU=1` forces software
+  rendering, `EDGE_ENABLE_GPU=1` forces hardware rendering for a one-off
+  diagnostic even without the guard, and the visible desktop entry is again
+  named plain "Microsoft Edge". Turning off Edge's own "Use graphics
+  acceleration when available" setting still overrides the wrapper, so that
+  profile setting must be enabled too. This is not proof that the RC6
+  workaround eliminates the i915 hang; leave the IT escalation pending and
+  treat any recurrence as a driver/device issue.
+- PENDING(ubuntu): **restore Edge hardware acceleration for Google Meet
+  backgrounds** — from the repository root, first ensure the RC6 guard is
+  active and actually holding the GPU out of RC6:
+  `systemctl is-active --quiet i915-rc6-hold.service || sudo bash ubuntu-thinkpad/apply-root-pending.sh`,
+  then verify `systemctl is-active i915-rc6-hold.service` prints `active` and
+  `a=$(cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms); sleep 5; b=$(cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms); printf '%s -> %s\n' "$a" "$b"`
+  shows identical values 5 seconds apart. Install the updated wrapper and
+  desktop entry:
+  `install -m 0755 ubuntu-thinkpad/.local/bin/microsoft-edge-stable "$HOME/.local/bin/microsoft-edge-stable"`
+  and
+  `install -m 0644 ubuntu-thinkpad/.local/share/applications/microsoft-edge.desktop "$HOME/.local/share/applications/microsoft-edge.desktop"`.
+  Fully quit Edge including PWAs, open `edge://settings/system`, enable
+  "Use graphics acceleration when available", and Restart. Confirm
+  `jq -r '.hardware_acceleration_mode.enabled' "$HOME/.config/microsoft-edge/Local State"`
+  prints `true`. Launch Edge via Super+Shift+B; in `edge://gpu`
+  WebGL2 must be hardware accelerated, `ps -eo args | grep -- '--type=gpu-process' | grep -i '[e]dge' | grep -E -- '--disable-gpu|--use-gl=disabled'`
+  must print nothing, and Meet
+  (Settings → Backgrounds and effects → Blur or upload a background) must
+  show a live preview. If the guard is inactive the wrapper intentionally
+  falls back to the software GPU (WebGL2 unavailable, so Meet backgrounds
+  will not work); use `EDGE_DISABLE_GPU=1` or turn Edge's system setting off
+  for an emergency software fallback. If a freeze recurs, keep
+  `sudo journalctl -k -b -1` locally with sudo, do not commit raw logs, and
+  continue via the IT escalation PENDING above. Added 2026-12-27.
 - PENDING(ubuntu): escalate the failed GPU reset to IT for hardware
   diagnostics and a supported newer graphics stack. Added 2026-12-15.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and

@@ -515,3 +515,34 @@ bore-lto (`linux-cachyos-rc 7.4.rc7-1` remains installed with its module tree).
 `/boot` and `/boot/limine.conf` are unreadable unprivileged, so the durable
 Limine `default_entry`/ESP state cannot be re-verified here without elevation,
 and kmscon's first-boot Plymouth→tty1 handoff still needs a reboot to test.
+
+Post-reboot re-check 2026-12-27: the 11:14 boot runs kernel
+`7.4.0-6-cachyos-bore-lto` (upgraded 2026-12-26 from `7.4.0-1`);
+`chronyd`, `kmsconvt@tty1` (started 11:14:33 on `/dev/tty1`) and `ly@tty2`
+are active, `systemd-timesyncd` remains masked and `getty@tty1` disabled, and
+`chronyc tracking` reports synchronization via Cloudflare IPv6. The reboot
+also exercised kmscon's boot-time start on tty1 (no separate visual check of
+the Plymouth handoff was performed). `/boot`/Limine ESP remains unreadable
+unprivileged.
+
+WebGL2 / hardware acceleration 2026-12-27: Brave reported “WebGL 2 is
+unavailable. Open in a browser with hardware acceleration” (WebGL2 is also
+required for Google Meet backgrounds/blur; the separate Ubuntu Edge failure is
+recorded in `ubuntu-thinkpad/README.md`). On CachyOS the long-running Brave
+process launched on 2026-12-24 survived the 2026-12-25 package upgrade with
+its old binary mapped, and by the pre-reboot check had fallen back to
+software rendering: its GPU process ran with `--use-gl=disabled` and
+`--gpu-recent-crash-count=3`. After the 2026-12-27 11:14 reboot, Brave Nightly
+`1.104.26-1` launched fresh at 11:17 with a healthy GPU process
+(`--gpu-recent-crash-count=0`, no `--use-gl=disabled`, no `--disable-gpu` on
+renderers). The profile's `Local State` still has
+`hardware_acceleration_mode_previous: true` and only the
+`enable-force-dark@1` experiment enabled. Controlled CDP checks in isolated
+temporary profiles using the wrapper's exact flags returned both WebGL2 and
+WebGL1 with renderer `ANGLE (AMD, AMD Radeon Vega 8 Graphics (radeonsi raven
+ACO), OpenGL ES 3.2)`; adding `--disable-gpu` reproduced WebGL2/WebGL both
+unavailable, while `--disable-gpu --enable-unsafe-swiftshader` gave software
+SwiftShader WebGL2 only. The wrapper needed no change (it forces neither GPU
+nor software rendering): if the error recurs, fully quit and relaunch Brave
+(or reboot) so a stale GPU-crash-fallback process is replaced, then check
+`brave://gpu` and the GPU process command line; do not add `--disable-gpu`.

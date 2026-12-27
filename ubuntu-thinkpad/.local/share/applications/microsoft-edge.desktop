@@ -1,6 +1,6 @@
 [Desktop Entry]
 Version=1.0
-Name=Microsoft Edge (software GPU)
+Name=Microsoft Edge
 GenericName=Web Browser
 Comment=Access the Internet
 Exec=/home/ABO4198/.local/bin/microsoft-edge-stable %U

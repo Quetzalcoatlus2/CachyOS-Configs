@@ -1,7 +1,19 @@
 #!/bin/sh
 
-if [ "${EDGE_ENABLE_GPU:-0}" = 1 ]; then
-	exec /usr/bin/microsoft-edge-stable "$@"
+# Google Meet backgrounds/blur need WebGL2, which requires GPU acceleration.
+# Only enable hardware rendering while the i915 RC6-hold guard is active;
+# without it this Meteor Lake GPU can hang during Edge use (see README.md).
+# EDGE_ENABLE_GPU=1 forces hardware acceleration for a one-off diagnostic;
+# EDGE_DISABLE_GPU=1 forces the software-GPU fallback even if the guard is up.
+gpu=0
+if [ "${EDGE_DISABLE_GPU:-0}" != 1 ]; then
+    if [ "${EDGE_ENABLE_GPU:-0}" = 1 ] ||
+        systemctl is-active --quiet i915-rc6-hold.service 2>/dev/null; then
+        gpu=1
+    fi
+fi
+if [ "$gpu" = 1 ]; then
+    exec /usr/bin/microsoft-edge-stable "$@"
 fi
 
 exec /usr/bin/microsoft-edge-stable --disable-gpu \
