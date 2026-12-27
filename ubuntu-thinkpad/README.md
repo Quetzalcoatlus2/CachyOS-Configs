@@ -159,7 +159,8 @@ direction.
   CSME/PCODE >= 18.1.18.2644, not independently confirmed permanent.)
 - `2026-12-27`: **GPU freeze research: issue-14469 signature confirmed;
   Intel's CSME/PCODE >= 18.1.18.2644 threshold is vendor guidance, not a
-  confirmed permanent fix (ME version still unverified).** Intel in
+  confirmed permanent fix (ME version confirmed 2026-12-28: already
+  18.1.21.2911 — see the 2026-12-28 entries below).** Intel in
   [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469)
   initially tied the GuC failure to a PCODE fix (released to OEMs April
   2025; it fixed the same symptoms on Windows, but Intel had no Linux
@@ -198,10 +199,12 @@ direction.
   posted. A Sep 2026 hang on CSME 18.1.21.2911 lacked the TLB signature and
   the maintainer identified it as a separate userspace/Mesa issue. The
   original reporter reported ~6 months crash-free on unchanged firmware
-  (driver changes suspected). The Dec 15 hang here cannot refute the
-  firmware fix because BIOS 1.21 does not update ME and the laptop's ME
-  version is still unread; if it is already >= 18.1.18.2644, this becomes a
-  counterexample. What did not fix it: BIOS 1.19/1.21 alone, Ubuntu
+  (driver changes suspected). At research time the Dec 15 hang could not
+  refute the firmware fix because BIOS 1.21 does not update ME and the ME
+  version was unread; resolved 2026-12-28 (see the 2026-12-28 entries): the
+  active CSME is already 18.1.21.2911, so this laptop is a counterexample
+  to the threshold being a permanent fix, subject only to the flash-date
+  check. What did not fix it: BIOS 1.19/1.21 alone, Ubuntu
   24.04/HWE kernels (6.14–6.17 and 7.0 still reproduce), `xe` (worse on
   some models), `i915.enable_guc=0/2` (some MTL laptops fail to boot),
   `i915.enable_dc=0` and `i915.enable_psr=0` (PSR was off for the Dec 15
@@ -237,9 +240,9 @@ direction.
   metadata; findings are folded into the research entry above and the
   PENDING items below. Only `ubuntu-thinkpad/README.md` and `README.md`
   changed; no CachyOS or system files changed (no deploy), and no firmware
-  was flashed. Ubuntu's next steps are the read-only ME/LVFS check and,
-  after IT approval and only if offered for this T16 Gen 3, the `fwupdmgr`
-  ME update; the Dec 15 hang predates any verified ME upgrade.
+  was flashed. Ubuntu's next step, the read-only ME/LVFS check, was run by
+  the owner on 2026-12-28 (see the 2026-12-28 entries): the ME is already
+  at the latest 18.1.21.2911, so no fwupd/Windows ME update remains.
 - `2026-12-27` (evidence upload completed): the owner pushed `5ba0de7`
   (`gpu-crash/`: Nov 17 boot logs plus a 328-request, Oct 29–Dec 27 Copilot
   export) and `8fd9f5f` (`crash-logs/`: full Dec 15 incident capture, Dec 22
@@ -254,47 +257,57 @@ direction.
   entries are only `recover`/`try again` with no further conclusion.
   Evidence findings are folded into the Dec 15/22/27 entries above and below.
   No CachyOS deployment was needed.
-- PENDING(ubuntu): **check Intel ME/PCODE firmware version and LVFS
-  offers** — model and BIOS are confirmed from tracked DMI/PCI data:
-  ThinkPad T16 Gen 3 (`21MQS3MC02`), Core Ultra 7 165U, BIOS `N47ET32W`
-  (1.21, 2026-11-17), EC `N47HT26W`, MEI `0000:00:16.0` (`8086:7e70`,
-  driver `mei_me`). No log records the ME/PCODE version. Run on Ubuntu
-  read-only: `cat /sys/class/mei/mei0/fw_ver` (first block is the active
-  CSME, format `<platform>:<major>.<minor>.<hotfix>.<build>`, e.g.
-  `0:18.1.21.2911`; later blocks are recovery/FITC); `fwupdmgr get-devices`;
-  `sudo fwupdmgr refresh --force`; `fwupdmgr get-updates` (or
-  `fwupdmgr get-releases` for the Intel Management Engine device). Record
-  the four-part CSME version and ME GUID in this ledger (no serial
-  numbers). fwupd displays ME versions without the leading `18.`:
-  `1.21.2911` = CSME 18.1.21.2911, `1.18.2724` = 18.1.18.2724,
-  `0.15.2515` = 18.0.15.2515. Intel's stated threshold is CSME >=
-  18.1.18.2644; Lenovo's latest for this model is CSME 18.1.21.2911 (LVFS
-  `com.lenovo.ThinkPadN47RM_v2.firmware` Corporate or
-  `com.lenovo.ThinkPadN47RN_v2.firmware` Consumer, matching this device's
-  GUID). If already >= 18.1.18.2644, stop and record it (the Dec 15 hang
-  would then be a counterexample to the firmware fix); if older, proceed to
-  the LVFS update PENDING below after IT approval. Do not flash anything for
-  another model and never share LUKS/TPM/disk passphrases. Added 2026-12-27.
-- PENDING(ubuntu): **CSME update via LVFS (self-service only after IT
-  approval)** — BIOS prerequisite is met (1.21 / N47ET32W >= N47ET28W).
-  Proceed only if `fwupdmgr get-updates` offers Intel Management Engine
-  `1.21.2911` (or `1.18.2724`) from the matching N47RM_v2 or N47RN_v2
-  component; both meet Intel's threshold. If current ME is older than
-  18.0.15.2515, Lenovo's readme requires updating ME to 18.0.15.2515
-  (`0.15.2515`) first; follow fwupd's offered chain and re-check for
-  1.21.2911. Before flashing: confirm with IT (corporate laptop), connect
-  AC, charge the battery well above 26%, close apps, keep the machine awake
-  on AC, and back up; do not interrupt the update and do not downgrade
-  (Lenovo disallows it). Run `sudo fwupdmgr update`, review the device list
-  and accept only the expected T16 Gen 3 ME capsule (target only the Intel
-  Management Engine device if this fwupd supports it), reboot when
-  prompted, then verify `cat /sys/class/mei/mei0/fw_ver` shows
-  `0:18.1.21.2911` (or >= 18.1.18.2644) and record it here. If LVFS does
-  not offer it, hand N47RG06W / `n47rg06w_v2.exe` to IT as the Windows
-  fallback (Lenovo requires Windows admin, AC + >=26% battery, and an
-  unencrypted system drive; a Windows live-USB is not a supported
-  assumption), or open a Lenovo support case for this exact model. Added
-  2026-12-27.
+- `2026-12-28`: **ME/BIOS check completed (owner ran it on the Ubuntu
+  host) — both firmwares are already the latest published.**
+  `cat /sys/class/mei/mei0/fw_ver` prints `0:18.1.21.2911` (active code),
+  `0:18.1.21.2911` (recovery) and `0:18.0.5.2141` (FITC — the factory
+  image from N47RG02W). `fwupdmgr get-devices` shows the Intel Management
+  Engine at `1.21.2911` (fwupd strips the leading `18.`) with GUID
+  `ce9bfe35-6b30-4fc1-bc97-2c116f377a7d` — the
+  `com.lenovo.ThinkPadN47RM_v2.firmware` **Corporate** ME component — and
+  System Firmware `0.1.21` (BIOS 1.21, also latest). After
+  `sudo fwupdmgr refresh --force`, `fwupdmgr get-updates` reports **No
+  updates available**. Conclusion: the active CSME is **18.1.21.2911**,
+  above Intel's 18.1.18.2644 threshold and equal to Lenovo's newest
+  N47RG06W package; there is nothing left to flash via LVFS or Windows,
+  so the CSME-update PENDING from 2026-12-27 is withdrawn as moot. The
+  recovery image matching 18.1.21.2911 while FITC stays at the factory
+  18.0.5.2141 shows the ME was field-updated after 2026-06-30 (the first
+  1.21.2911 LVFS publication); the exact flash date is the remaining
+  unknown (PENDING below). No firmware was flashed by this check.
+- `2026-12-28`: **Counterexample to Intel's CSME >= 18.1.18.2644 fix
+  threshold — this laptop hit the issue-14469 signature with the "fixed"
+  CSME already installed (subject only to the flash-date check).** The
+  active CSME is 18.1.21.2911, yet the exact signature (42 TLB
+  invalidation timeouts, `GPU HANG: ecode 12:0:00000000`, GuC init
+  failure) still reproduced on Dec 15 on BIOS 1.21 with
+  `i915.enable_psr=0` and `iommu=pt`. If the flash-date PENDING shows the
+  ME was already >= 18.1.18.2644 on 2026-12-15, then: (1) firmware is
+  demonstrably not a permanent fix on this machine, consistent with the
+  still-open upstream issue; (2) `i915-rc6-hold.service` remains the
+  primary mitigation; (3) the strongest remaining levers are posting this
+  counterexample upstream (T16 Gen 3 `21MQS3MC02`, Core Ultra 7 165U,
+  Meteor Lake-P `8086:7d55`, BIOS `N47ET32W` 1.21, CSME 18.1.21.2911
+  Corporate, kernel 6.8.0-149/163, signature on Nov 17 and Dec 15) and a
+  Lenovo/IT hardware-diagnostics case; (4) unverified upstream anecdotes
+  that may reduce frequency: avoiding a sustained "Performance" platform
+  profile, and `intel_pstate=passive` plus disabled hyper-threading
+  (X-m7 reported ~2 months clean on unchanged firmware). If instead the
+  ME was flashed only after the Dec 15 crash, restore the firmware-fix
+  framing and re-check upstream outcomes. The Dec 22 suspend-path freeze
+  is tracked separately and, per the P1 Gen 7 reporter, may persist even
+  if TLB hangs stop.
+- `2026-12-28`: collected the live CachyOS `home/.config/sway/config` —
+  the user added LocalSend and KDE Connect autostart entries on 2026-12-27
+  (15:26), so the live version is intended and is now tracked. CachyOS-only
+  change; no Ubuntu deployment required.
+- PENDING(ubuntu): **record when the ME/BIOS were last flashed** — run
+  `fwupdmgr get-history` and record the dated fwupd transactions for the
+  Intel Management Engine and System Firmware devices (no serial
+  numbers). If it shows no ME transaction, the ME was updated from
+  Windows by IT or alongside a BIOS flash; ask IT for the date. Decide:
+  ME at >= 18.1.18.2644 on or before 2026-12-15 makes the counterexample
+  entry above final. Added 2026-12-28.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
@@ -578,24 +591,24 @@ direction.
   `sudo journalctl -k -b -1` locally with sudo, retain the log for diagnosis,
   and continue via the firmware-check and IT escalation PENDING items in this
   ledger. Added 2026-12-27.
-- PENDING(ubuntu): **escalate the GPU freeze to IT / Lenovo support for the
-  firmware fix** — first run the model/ME check PENDING item above and give
-  IT the exact ThinkPad model, BIOS and Intel ME version. For this T16 Gen 3
-  the target is Lenovo ME firmware `N47RG06W` = CSME 18.1.21.2911 (or via
-  LVFS `com.lenovo.ThinkPadN47RM_v2.firmware` /
-  `com.lenovo.ThinkPadN47RN_v2.firmware`, versions 1.21.2911 or 1.18.2724);
-  Intel in issue 14469 states the Pcode fix comes from CSME
-  >= 18.1.18.2644. This is vendor guidance, not independently confirmed as a
-  permanent fix for this laptop, so record the outcome and watch for
-  recurrence. BIOS 1.21 (`N47ET32W`) is already current; LVFS now carries
-  the matching ME capsules (verified 2026-12-27), and the Windows fallback
-  is Lenovo `n47rg06w_v2.exe` (needs IT/admin, AC, >=26% battery, and an
-  unencrypted Windows system drive). Explain that `i915-rc6-hold.service`
-  is only a temporary RC6-blocking workaround with an idle-power cost and
-  does not fix the firmware bug; a custom kernel re-adding
-  `i915.enable_rc6` is a heavier fallback if no firmware is available. Do
-  not share LUKS/TPM/disk passphrases; raw crash logs are tracked in
-  `crash-logs/` and `gpu-crash/`. Added 2026-12-15; updated 2026-12-27.
+- PENDING(ubuntu): **escalate the GPU freeze to IT / Lenovo support with the
+  counterexample evidence** — give IT the exact ThinkPad model (T16 Gen 3
+  `21MQS3MC02`, Core Ultra 7 165U, Meteor Lake-P `8086:7d55`), BIOS
+  `N47ET32W` (1.21) and CSME 18.1.21.2911 (Corporate, GUID
+  `ce9bfe35-6b30-4fc1-bc97-2c116f377a7d`) — **both already the latest
+  published** — plus the tracked crash logs showing the issue-14469
+  signature reproducing on Dec 15 despite the fixed CSME. Ask for
+  hardware diagnostics and, optionally, a Lenovo support case
+  referencing upstream
+  [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469)
+  (still open); there is no newer firmware to request. Also decide with
+  the owner whether to post the counterexample comment upstream (the
+  CachyOS agent can draft it; the owner posts it). Explain that
+  `i915-rc6-hold.service` is only a temporary RC6-blocking workaround
+  with an idle-power cost; a custom kernel re-adding `i915.enable_rc6`
+  is a heavier fallback. Do not share LUKS/TPM/disk passphrases; raw
+  crash logs are tracked in `crash-logs/` and `gpu-crash/`. Added
+  2026-12-15; updated 2026-12-27 and 2026-12-28.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate

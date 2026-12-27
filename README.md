@@ -582,13 +582,16 @@ stated fix threshold is CSME/PCODE firmware >= 18.1.18.2644 delivered through
 an OEM update, not a newer Ubuntu kernel or `xe`/`i915.enable_*` parameters —
 but this is vendor guidance, not a confirmed permanent fix: issue 14469 is
 still open, and Dec 2026 reports show the hang on newer kernels with old
-CSME (18.0.15.2515). The laptop's ME version is still unread (BIOS 1.21 does
-not bundle ME; Lenovo's separate packages are N47RG05W = 18.1.18.2724 and
-N47RG06W = 18.1.21.2911, and LVFS carries both for the T14 Gen 5 / T16 Gen 3
-as `com.lenovo.ThinkPadN47RM_v2`/`N47RN_v2.firmware` versions 1.21.2911 and
-1.18.2724), so Ubuntu can likely self-update via fwupd after the read-only
-ME check and IT approval. Sources, affected models, Lenovo package details,
-and the remaining ME/LVFS-check and IT escalation PENDING commands are
-recorded in `ubuntu-thinkpad/README.md`. No CachyOS files were changed by
-this research; the Ubuntu `i915-rc6-hold.service` guard remains a temporary
-workaround.
+CSME (18.0.15.2515). Update 2026-12-28: the read-only ME check ran on the
+ThinkPad — the active CSME is already **18.1.21.2911** (the newest, Corporate
+ME; fwupd reports "No updates available" for both ME and BIOS 1.21), so
+there is nothing left to flash, and the Dec 15 crash happened despite the
+"fixed" CSME being installed (subject only to confirming the ME flash
+predates the crash, via `fwupdmgr get-history`). That makes this laptop a
+counterexample to the threshold being a permanent fix on this hardware; the
+RC6-hold guard stays the primary mitigation, and the next steps are the
+upstream counterexample report and a Lenovo/IT hardware-diagnostics case.
+Sources, affected models, Lenovo package details, and the remaining
+flash-date and IT escalation PENDING commands are recorded in
+`ubuntu-thinkpad/README.md`. No CachyOS files were changed by this research;
+the Ubuntu `i915-rc6-hold.service` guard remains a temporary workaround.
