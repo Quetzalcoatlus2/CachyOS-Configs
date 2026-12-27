@@ -15,3 +15,5 @@
 # Python bytecode
 __pycache__/
 *.pyc
+
+/crash-logs/system.log

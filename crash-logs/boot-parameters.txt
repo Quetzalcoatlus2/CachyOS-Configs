@@ -1,0 +1,1 @@
+BOOT_IMAGE=/vmlinuz-6.8.0-149-generic root=/dev/mapper/ubuntu_vg-ubuntu_lv ro resume=UUID=1dd2b76e-1ea5-42d7-b234-f8bc2b418fce iommu=pt i915.enable_psr=0

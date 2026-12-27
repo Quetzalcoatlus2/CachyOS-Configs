@@ -1,0 +1,31 @@
+Recurring Intel GPU hang during Edge / Google Meet - 2026-12-15
+
+Impact: graphical desktop freezes during calls. TTY3 remained usable for
+diagnostics. The GPU did not recover and the laptop was rebooted. A similar
+i915 hang occurred on December 8, before the BIOS update.
+
+ThinkPad T16 Gen 3, BIOS N47ET32W 1.21, Meteor Lake 8086:7d45 rev 08
+Ubuntu 22.04, kernel 6.8.0-149-generic, i915, GuC 70.20.0, DMC 2.17
+linux-firmware 20220329.git681281e4-0ubuntu3.42
+Boot options include i915.enable_psr=0 and iommu=pt.
+
+December 15, local time (CET), kernel.log and i915-error.txt:
+09:53:08  Resume completed.
+11:09:07  First i915 forcewake acknowledgement timeout.
+11:09:09  GT0 GuC TLB invalidation timeouts begin.
+11:09:27  First expired rendering fence for msedge PID 2039674.
+11:11:05  Soft lockup in the i915 heartbeat workqueue.
+11:11:06  GPU HANG ecode 12:0:00000000 logged.
+11:11:11  GT0 chip reset attempted for a stopped rcs0 heartbeat.
+11:11:14  GuC initialization failed -EINVAL; enabling uc failed (-5).
+
+An Edge fence identifies an affected workload, not a proven root cause.
+The later Edge GPU process shows three recent crashes and disabled GL.
+The browser-wide software graphics mitigation still needs a sustained
+Meet trial. This incident differs from a compositor crash or D-Bus restart.
+
+Request: please assess the device for a vendor-supported kernel, firmware
+and graphics stack update beyond the current Jammy HWE offerings, and run
+Lenovo hardware diagnostics for the recurrent failure to reset GT0. If
+it persists on a supported newer stack, please escalate for hardware service.
+Review original logs locally before sharing; they may contain private data.

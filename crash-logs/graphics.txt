@@ -1,0 +1,25 @@
+root        2984  0.0  0.0 315076  8544 ?        Ssl  Dec10   0:00 /usr/sbin/gdm3
+ABO4198     4384  0.0  0.0   2892  1688 ?        Ss   Dec10   0:00 sh -c $HOME/.config/sway/scripts/battery-full-notify.sh
+ABO4198     4390  0.0  0.0   2892  1832 ?        S    Dec10   0:01 /bin/sh /home/ABO4198/.config/sway/scripts/battery-full-notify.sh
+ABO4198  1109012  0.0  0.0   2892  1688 ?        Ss   Dec11   0:00 sh -c $HOME/.config/sway/scripts/media-idle-inhibit.sh
+ABO4198  1109013  0.0  0.0   2892  1924 ?        S    Dec11   0:13 /bin/sh /home/ABO4198/.config/sway/scripts/media-idle-inhibit.sh
+root     2038777  0.0  0.0 171256  8636 ?        Sl   Dec14   0:00 gdm-session-worker [pam/gdm-password]
+ABO4198  2038829  0.0  0.0 162360  5564 tty2     Ssl+ Dec14   0:00 /usr/libexec/gdm-wayland-session --register-session /home/ABO4198/.local/bin/sway-displaylink
+ABO4198  2038832  0.0  0.0 1208048 12864 tty2    Sl+  Dec14   0:00 /usr/bin/gdb -q -nx -nh -batch -iex set debuginfod enabled off -ex set logging file /home/ABO4198/.local/state/sway-displaylink-debug/crash-captures/session-20261214-114338-kWTSZn.log -ex set logging overwrite on -ex set logging redirect on -ex set logging enabled on -x /home/ABO4198/.config/sway/crash-capture.gdb --args /lib64/ld-linux-x86-64.so.2 --library-path /home/ABO4198/.local/opt/sway-1.12/lib /home/ABO4198/.local/opt/sway-1.12/bin/sway --unsupported-gpu
+ABO4198  2038860  7.5  0.2 2990200 76960 tty2    Rl   Dec14 113:57 /usr/lib64/ld-linux-x86-64.so.2 --library-path /home/ABO4198/.local/opt/sway-1.12/lib /home/ABO4198/.local/opt/sway-1.12/bin/sway --unsupported-gpu
+ABO4198  2038900  0.0  0.0  33540 23896 tty2     S    Dec14   0:00 swaybg -o * -c #000000
+ABO4198  2038902  0.0  0.0   2892  1688 ?        Ss   Dec14   0:00 sh -c $HOME/.local/bin/foot --server
+ABO4198  2038904  0.0  0.0  22436 10360 ?        S    Dec14   0:00 /home/ABO4198/.local/bin/foot --server
+ABO4198  2038920  0.0  0.0   2892  1688 ?        Ss   Dec14   0:00 sh -c env LD_LIBRARY_PATH=$HOME/.local/opt/sway-1.12/lib $HOME/.local/opt/sway-1.12/bin/swayidle -w timeout 3600 'env LD_LIBRARY_PATH=$HOME/.local/opt/sway-1.12/lib $HOME/.local/opt/sway-1.12/bin/swaylock -f -c 000000' timeout 3900 'swaymsg "output * power off"' resume 'sg video -c "$HOME/.config/waybar/scripts/brightness.sh wake"' before-sleep 'env LD_LIBRARY_PATH=$HOME/.local/opt/sway-1.12/lib $HOME/.local/opt/sway-1.12/bin/swaylock -f -c 000000'
+ABO4198  2038923  0.0  0.0   2892  1692 ?        Ss   Dec14   0:00 sh -c $HOME/.config/waybar/scripts/sway-browser-fullscreen.sh
+ABO4198  2038924  0.0  0.0   6440  3180 ?        S    Dec14   0:00 /home/ABO4198/.local/opt/sway-1.12/bin/swayidle -w timeout 3600 env LD_LIBRARY_PATH=$HOME/.local/opt/sway-1.12/lib $HOME/.local/opt/sway-1.12/bin/swaylock -f -c 000000 timeout 3900 swaymsg "output * power off" resume sg video -c "$HOME/.config/waybar/scripts/brightness.sh wake" before-sleep env LD_LIBRARY_PATH=$HOME/.local/opt/sway-1.12/lib $HOME/.local/opt/sway-1.12/bin/swaylock -f -c 000000
+ABO4198  2038925  0.0  0.0   2892  1688 ?        Ss   Dec14   0:00 sh -c flock -n $XDG_RUNTIME_DIR/simulink-tile-fix.lock $HOME/.config/sway/scripts/simulink-tile-fix.py
+ABO4198  2038926  0.0  0.0   9932  3208 ?        S    Dec14   0:00 bash /home/ABO4198/.config/waybar/scripts/sway-browser-fullscreen.sh
+ABO4198  2038929  0.0  0.0   2880  2024 ?        S    Dec14   0:00 swaymsg -m -t subscribe ["window"]
+ABO4198  2038931  0.0  0.0   9932  1240 ?        S    Dec14   0:00 bash /home/ABO4198/.config/waybar/scripts/sway-browser-fullscreen.sh
+ABO4198  2038932  0.0  0.0   8324  1888 ?        S    Dec14   0:00 flock -n /run/user/1501/simulink-tile-fix.lock /home/ABO4198/.config/sway/scripts/simulink-tile-fix.py
+ABO4198  2038933  0.0  0.0  20372  6172 ?        S    Dec14   0:00 python3 /home/ABO4198/.config/sway/scripts/simulink-tile-fix.py
+ABO4198  2038949  0.0  0.0   2880  2024 ?        S    Dec14   0:00 swaymsg -r -m -t subscribe ["window"]
+ABO4198  2048531  0.0  0.1 1006928 39740 tty2    S    Dec14   0:39 Xwayland :0 -rootless -core -terminate 10 -listenfd 35 -listenfd 36 -displayfd 155 -wm 151
+ABO4198  2634300  0.0  0.0 1580796 15580 ?       Sl   Dec14   0:04 /home/ABO4198/.local/bin/foot -e /home/ABO4198/.local/bin/micro
+ABO4198  3189382  0.0  0.0   9172  2760 tty3     S+   12:43   0:00 grep --color=auto -E sway|foot|gdm|Xwayland
