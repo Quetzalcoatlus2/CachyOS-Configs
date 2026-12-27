@@ -577,11 +577,18 @@ upstream i915 issue 14469 and Launchpad 2085434 is confirmed on this laptop:
 48 lines on Nov 17 (BIOS 1.19, PSR default) and 42 lines on Dec 15 (BIOS 1.21,
 `i915.enable_psr=0`), both followed by forcewake timeouts, `GPU HANG`, a soft
 lockup and failed GuC reinitialization. The Dec 22 log has no i915 signature
-(it ends after a failed hibernate -> s2idle resume at 12:21:06). The presumed
-permanent fix is Intel PCODE/CSME firmware >= 18.1.18.2644 delivered through
-a Lenovo ME/BIOS update, not a newer Ubuntu kernel or `xe`/`i915.enable_*`
-parameters; the laptop's ME/PCODE version is still unverified. Sources,
-affected models, Lenovo package details, and the remaining ME/PCODE check and
-IT escalation PENDING commands are recorded in `ubuntu-thinkpad/README.md`.
-No CachyOS files were changed by this research; the Ubuntu
-`i915-rc6-hold.service` guard remains a temporary workaround.
+(it ends after a failed hibernate -> s2idle resume at 12:21:06). Intel's
+stated fix threshold is CSME/PCODE firmware >= 18.1.18.2644 delivered through
+an OEM update, not a newer Ubuntu kernel or `xe`/`i915.enable_*` parameters —
+but this is vendor guidance, not a confirmed permanent fix: issue 14469 is
+still open, and Dec 2026 reports show the hang on newer kernels with old
+CSME (18.0.15.2515). The laptop's ME version is still unread (BIOS 1.21 does
+not bundle ME; Lenovo's separate packages are N47RG05W = 18.1.18.2724 and
+N47RG06W = 18.1.21.2911, and LVFS carries both for the T14 Gen 5 / T16 Gen 3
+as `com.lenovo.ThinkPadN47RM_v2`/`N47RN_v2.firmware` versions 1.21.2911 and
+1.18.2724), so Ubuntu can likely self-update via fwupd after the read-only
+ME check and IT approval. Sources, affected models, Lenovo package details,
+and the remaining ME/LVFS-check and IT escalation PENDING commands are
+recorded in `ubuntu-thinkpad/README.md`. No CachyOS files were changed by
+this research; the Ubuntu `i915-rc6-hold.service` guard remains a temporary
+workaround.
