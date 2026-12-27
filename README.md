@@ -583,15 +583,15 @@ an OEM update, not a newer Ubuntu kernel or `xe`/`i915.enable_*` parameters —
 but this is vendor guidance, not a confirmed permanent fix: issue 14469 is
 still open, and Dec 2026 reports show the hang on newer kernels with old
 CSME (18.0.15.2515). Update 2026-12-28: the read-only ME check ran on the
-ThinkPad — the active CSME is already **18.1.21.2911** (the newest, Corporate
-ME; fwupd reports "No updates available" for both ME and BIOS 1.21), so
-there is nothing left to flash, and the Dec 15 crash happened despite the
-"fixed" CSME being installed (subject only to confirming the ME flash
-predates the crash, via `fwupdmgr get-history`). That makes this laptop a
-counterexample to the threshold being a permanent fix on this hardware; the
-RC6-hold guard stays the primary mitigation, and the next steps are the
-upstream counterexample report and a Lenovo/IT hardware-diagnostics case.
-Sources, affected models, Lenovo package details, and the remaining
-flash-date and IT escalation PENDING commands are recorded in
-`ubuntu-thinkpad/README.md`. No CachyOS files were changed by this research;
-the Ubuntu `i915-rc6-hold.service` guard remains a temporary workaround.
+ThinkPad — active CSME is already **18.1.21.2911** (newest Corporate ME;
+fwupd reports "No updates available"). `fwupdmgr get-history` confirms
+that version was successfully installed **2026-09-18**, before both the
+Nov 17 and Dec 15 hangs; the Dec 15 crash therefore conclusively makes this
+laptop a counterexample to CSME >= 18.1.18.2644 being a sufficient or
+permanent fix on this hardware. No ME update remains to flash. The
+RC6-hold guard stays the primary mitigation; next steps are an upstream
+counterexample report and Lenovo/IT hardware diagnostics. Sources, affected
+models, Lenovo package details, and the IT escalation PENDING commands are
+recorded in `ubuntu-thinkpad/README.md`. No CachyOS files were changed by
+this research; the Ubuntu `i915-rc6-hold.service` guard remains a temporary
+workaround.

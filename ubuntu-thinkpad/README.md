@@ -277,70 +277,57 @@ direction.
   unknown (PENDING below). No firmware was flashed by this check.
 - `2026-12-28`: **Counterexample to Intel's CSME >= 18.1.18.2644 fix
   threshold — this laptop hit the issue-14469 signature with the "fixed"
-  CSME already installed (subject only to the flash-date check).** The
-  active CSME is 18.1.21.2911, yet the exact signature (42 TLB
-  invalidation timeouts, `GPU HANG: ecode 12:0:00000000`, GuC init
-  failure) still reproduced on Dec 15 on BIOS 1.21 with
-  `i915.enable_psr=0` and `iommu=pt`. If the flash-date PENDING shows the
-  ME was already >= 18.1.18.2644 on 2026-12-15, then: (1) firmware is
-  demonstrably not a permanent fix on this machine, consistent with the
-  still-open upstream issue; (2) `i915-rc6-hold.service` remains the
-  primary mitigation; (3) the strongest remaining levers are posting this
-  counterexample upstream (T16 Gen 3 `21MQS3MC02`, Core Ultra 7 165U,
-  Meteor Lake-P `8086:7d55`, BIOS `N47ET32W` 1.21, CSME 18.1.21.2911
-  Corporate, kernel 6.8.0-149/163, signature on Nov 17 and Dec 15) and a
-  Lenovo/IT hardware-diagnostics case; (4) unverified upstream anecdotes
-  that may reduce frequency: avoiding a sustained "Performance" platform
-  profile, and `intel_pstate=passive` plus disabled hyper-threading
-  (X-m7 reported ~2 months clean on unchanged firmware). If instead the
-  ME was flashed only after the Dec 15 crash, restore the firmware-fix
-  framing and re-check upstream outcomes. The Dec 22 suspend-path freeze
-  is tracked separately and, per the P1 Gen 7 reporter, may persist even
-  if TLB hangs stop.
+  CSME already installed (confirmed by fwupd history on 2026-12-28).**
+  `fwupdmgr get-history` records the Corporate ME update from 18.0.15.2515
+  to 18.1.21.2911 as **Success on 2026-09-18 13:09:07** — before both the
+  Nov 17 and Dec 15 crashes. The exact signature (42 TLB invalidation
+  timeouts, `GPU HANG: ecode 12:0:00000000`, GuC init failure) reproduced
+  Dec 15 on BIOS 1.21 with `i915.enable_psr=0` and `iommu=pt`, almost
+  three months after the ME update. This is a confirmed counterexample on
+  this T16 Gen 3 to CSME >= 18.1.18.2644 being a sufficient/permanent fix;
+  it does not disprove that the PCODE change helps other machines or
+  reduces this laptop's hang frequency. The stronger remaining actions are
+  posting this evidence upstream (T16 Gen 3 `21MQS3MC02`, Core Ultra 7
+  165U, Meteor Lake-P `8086:7d55`, BIOS `N47ET32W` 1.21, CSME
+  18.1.21.2911 Corporate, kernel 6.8.0-149/163, signature Nov 17 and
+  Dec 15) and a Lenovo/IT hardware-diagnostics case.
+  `i915-rc6-hold.service` remains the primary mitigation. Unverified
+  upstream anecdotes that may reduce frequency: avoiding a sustained
+  "Performance" platform profile, and `intel_pstate=passive` plus disabled
+  hyper-threading (X-m7 reported ~2 months clean on unchanged firmware).
+  The Dec 22 suspend-path freeze is tracked separately and, per the P1 Gen 7
+  reporter, may persist even if TLB hangs stop.
 - `2026-12-28`: collected the live CachyOS `home/.config/sway/config` —
   the user added LocalSend and KDE Connect autostart entries on 2026-12-27
   (15:26), so the live version is intended and is now tracked. CachyOS-only
   change; no Ubuntu deployment required.
-- `2026-12-28`: **flash-date forensics (owner's follow-up output).**
-  `sudo journalctl -u fwupd` (Dec 22–27) shows only metadata refreshes and
-  read-only queries (`get-devices`, `get-history`, `refresh --force`) —
-  no fwupd install/activate transactions in that window, consistent with
-  both firmwares already at their latest. The owner's `fwupdmgr
-  get-history` call (2026-12-27 16:35) is confirmed in that journal but
-  its output is not yet recorded. dpkg/apt history (via
-  `zgrep intel-microcode`) starts with the OS image on 2026-04-22, when
-  `intel-microcode` 3.20240813 was installed and upgraded the same day
-  to **3.20260210** (Intel's 2026-02 CPU microcode), with nothing newer
-  since — so both crashes (Nov 17, Dec 15) ran with 2026-02 CPU
-  microcode and "update the CPU microcode" is closed as a fix candidate.
-  dmidecode reconfirms BIOS `N47ET32W` (1.21, built 2026-11-17, EC 1.16).
-  `journalctl --list-boots` shows system journal retention back to
-  2026-12-09 10:49 (boot -9), so the Dec 10–15 window in which BIOS
-  1.19→1.21 was flashed is still queryable (the Dec 27 `journalctl -u
-  fwupd` paste was scroll-truncated at Dec 22, starting mid-line). The
-  `Update State: Success` shown for both devices is the ESRT
-  last-attempt status and carries no timestamp. ME firmware never
-  appears in dpkg/apt logs (not an OS package); only fwupd history,
-  Windows event logs, or IT can date it. The 18-vs-7 "devices are
-  updatable" fluctuation across refreshes is lvfs/lvfs-testing metadata
-  coverage noise, not installs.
-- PENDING(ubuntu): **record when the ME/BIOS were last flashed** — the
-  owner ran `fwupdmgr get-history` on 2026-12-27 16:35 but its output is
-  still unrecorded; paste any dated Intel Management Engine / System
-  Firmware transactions here. Then check the BIOS 1.21 flashing window:
-  `sudo journalctl _COMM=fwupdmgr --since "2026-12-01" --no-pager |
-  grep -viE 'refresh|get-'` — any `fwupdmgr update/install` invocation
-  appears there with a date, while the hourly refresh noise is filtered
-  out (the Dec 10–15 unit journal is also still on disk per
-  `--list-boots`). If both checks are empty, fwupd never flashed
-  anything on this OS install (installed 2026-04-22), so the BIOS 1.21
-  and ME 18.1.21.2911 flashes came from Windows/IT tooling — ask IT for
-  the fleet firmware push date (BIOS 1.21's N47UJ readme requires MEFW
-  >= 18.0.15.2515 applied first, so the ME was at least at that level
-  before the Dec 15 crash; the flashes most plausibly share the early
-  Dec BIOS window). ME at >= 18.1.18.2644 on or before 2026-12-15 makes
-  the counterexample entry above final. No serial numbers. Added
-  2026-12-28.
+- `2026-12-28`: **fwupd history dates the ME upgrade; counterexample is
+  final.** `fwupdmgr get-history` shows Intel Management Engine, previous
+  `0.15.2515` (CSME 18.0.15.2515), Update State `Success`, Last modified
+  **2026-09-18 13:09:07**, target `1.21.2911` (CSME 18.1.21.2911,
+  Lenovo Corporate ME, GUID `ce9bfe35-6b30-4fc1-bc97-2c116f377a7d`).
+  The ME was therefore already above Intel's proposed fix threshold before
+  both Nov 17 and Dec 15 hangs; the Dec 15 issue-14469 signature recurred
+  almost three months after the successful update. The preceding history
+  entry shows the earlier `0.5.2141` → `0.15.2515` ME stage and EC update
+  were queued Sep 16; the 1.21.2911 ME transaction completed successfully
+  Sep 18. Confirmed: firmware >= 18.1.18.2644 is **not a sufficient or
+  permanent fix on this laptop**. The Intel PCODE hypothesis may still be
+  valid for other platforms or affect frequency, but it does not resolve
+  this owner's recurrence. No more firmware update is available. The same
+  output records System Firmware history last modified Nov 2 with previous
+  BIOS 1.18 and offered target 1.19; current BIOS 1.21 was separately
+  confirmed by dmidecode as N47ET32W (release date Nov 17), so fwupd history
+  does not explain the final 1.19→1.21 transition. The user's follow-up
+  `sudo journalctl _COMM=fwupdmgr --since "2026-12-01" --no-pager | grep
+  -viE 'refresh|get-'` shows only LVFS metadata refreshes on Dec 11–27,
+  no post-Dec 1 update/install invocation. dpkg/apt history starts with
+  the OS image on 2026-04-22, when `intel-microcode` 3.20240813 was
+  installed and upgraded the same day to **3.20260210** (Feb 2026 CPU
+  microcode), with nothing newer since; both GPU hangs occurred under that
+  CPU microcode. The apparent zsh `parse error near newline` preceded the
+  command output, but `fwupdmgr get-history` and the journal query did run
+  and returned the evidence above; it did not invalidate these results.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
