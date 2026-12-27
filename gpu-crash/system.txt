@@ -1,0 +1,15 @@
+Linux tme-a-b-2402507.common.eu.corp.toyota.com 6.8.0-149-generic #149~22.04.1-Ubuntu SMP PREEMPT_DYNAMIC Wed Oct 28 20:58:45 UTC  x86_64 x86_64 x86_64 GNU/Linux
+evdi                   86016  0
+drm_ttm_helper         12288  2 evdi,xe
+i915                 4308992  21
+drm_buddy              20480  2 xe,i915
+i2c_algo_bit           16384  2 xe,i915
+ttm                   110592  3 drm_ttm_helper,xe,i915
+drm_display_helper    237568  2 xe,i915
+cec                    94208  3 drm_display_helper,xe,i915
+video                  77824  3 thinkpad_acpi,xe,i915
+00:02.0 VGA compatible controller [0300]: Intel Corporation Device [8086:7d45] (rev 08)
+	Subsystem: Lenovo Device [17aa:2327]
+	Kernel driver in use: i915
+	Kernel modules: i915, xe
+00:04.0 Signal processing controller [1180]: Intel Corporation Device [8086:7d03] (rev 04)
