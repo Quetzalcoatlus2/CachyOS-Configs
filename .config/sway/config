@@ -402,3 +402,8 @@ exec mako
 bindsym $mod+n exec makoctl restore
 bindsym $mod+Shift+n exec makoctl dismiss -a
 exec ~/.config/waybar/scripts/sway-brave-fullscreen.sh
+
+# LocalSend & KDE Connect
+exec /usr/lib/kdeconnectd
+exec kdeconnect-indicator
+exec env GDK_BACKEND=x11 localsend --hidden
