@@ -148,13 +148,23 @@ direction.
   If it still freezes with RC6 blocked, the remaining routes are a Lenovo
   ME/PCODE firmware update or hardware diagnostics through IT. (The earlier
   Ubuntu 24.04/newer-kernel idea is superseded by the 2026-12-27 research
-  below: the permanent fix is Lenovo CSME/PCODE >= 18.1.18.2644.)
-- `2026-12-27`: **GPU freeze root cause and permanent fix (research).** Intel
-  in [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469)
+  below: if this is issue 14469, the permanent fix is Lenovo CSME/PCODE >=
+  18.1.18.2644.)
+- `2026-12-27`: **GPU freeze research: probable root cause and permanent fix
+  (match unconfirmed).** Intel in
+  [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469)
   identified the GuC dying while waking the GPU from RC6; the fix is in
   PCODE, which Intel packages in OEM firmware (Lenovo's ME updates; its
   readme lists PCODE/DCODE fields), not in a kernel driver. Required
   version: **CSME >= 18.1.18.2644**.
+  **Evidence gap:** the repository contains only README summaries, not the
+  user's full crash logs. The recorded Dec 8 signature has forcewake/GuC
+  failures, `GPU HANG`, a soft lockup and failed GuC reinitialization, but it
+  does not record a `GT0: GUC: TLB invalidation response timed out` line, and
+  Dec 22's log is still unconfirmed. Confirm the exact signature from the
+  uploaded logs (PENDING below) before treating issue 14469 / CSME >=
+  18.1.18.2644 as proven on this laptop; other i915/GuC hang causes remain
+  possible.
   [Launchpad 2085434](https://bugs.launchpad.net/ubuntu/+source/linux-signed-oem-6.8/+bug/2085434)
   tracks the same i915 signature on Meteor Lake across multiple users
   (ThinkPad X1 Carbon Gen 12, E14 Gen 6 on BIOS 1.21, ThinkBook 14 G7 IML,
@@ -179,6 +189,25 @@ direction.
   re-adding `i915.enable_rc6` (e.g.
   [linux-okhsunrog-lts](https://github.com/okhsunrog/linux-okhsunrog-lts)),
   neither installed.
+- PENDING(ubuntu): **upload all crash logs, investigation results and
+  countermeasures** — the repository holds only README summaries, not the
+  full crash evidence collected by the user. Inventory `ls -la ~/crash-logs`,
+  copy the user's collected logs, screenshots and notes (ask the user for
+  any paths outside `~/crash-logs`), and export the affected boot kernel
+  logs: `sudo journalctl --list-boots --no-pager`; then for each crash boot
+  `sudo journalctl -k -b <BOOT_ID> --no-pager -o short-precise >
+  ubuntu-thinkpad/crash-evidence/kernel-<BOOT_ID>.log` (the Dec 22 boot is
+  `557d7872dcff458699aa196241dcb224`). Add
+  `ubuntu-thinkpad/crash-evidence/README.md` with the crash timeline, exact
+  relevant lines (`grep -nE 'i915|xe |GPU HANG|GUC|GuC|TLB|forcewake|RC6|lockup'`),
+  kernel/BIOS versions, every countermeasure tried and its outcome, and
+  whether `GT0: GUC: TLB invalidation response timed out` actually appears.
+  This repository is public: redact hostname, username, serial numbers,
+  MAC/IP addresses, VPN/corporate paths and personal data before committing;
+  keep unredacted originals local unless the user explicitly approves
+  publishing them or makes the repo private. Commit and push, then update
+  the 2026-12-27 research bullet with the confirmed signature or alternative
+  diagnosis. Added 2026-12-27.
 - PENDING(ubuntu): **check exact ThinkPad model and Intel ME/PCODE firmware**
   — run:
   `cat /sys/class/dmi/id/product_name /sys/class/dmi/id/product_version /sys/class/dmi/id/bios_version /sys/class/dmi/id/board_version`;
