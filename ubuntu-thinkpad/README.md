@@ -145,8 +145,55 @@ direction.
   proven fix on this laptop, and costs idle power. Check:
   `cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms` twice; the values must
   not change. Undo: `sudo systemctl disable --now i915-rc6-hold.service`.
-  If it still freezes with RC6 blocked, the remaining routes are Ubuntu 24.04
-  with a newer kernel/firmware or a Lenovo hardware repair, both through IT.
+  If it still freezes with RC6 blocked, the remaining routes are a Lenovo
+  ME/PCODE firmware update or hardware diagnostics through IT. (The earlier
+  Ubuntu 24.04/newer-kernel idea is superseded by the 2026-12-27 research
+  below: the permanent fix is Lenovo CSME/PCODE >= 18.1.18.2644.)
+- `2026-12-27`: **GPU freeze root cause and permanent fix (research).** Intel
+  in [i915 issue 14469](https://gitlab.freedesktop.org/drm/i915/kernel/-/issues/14469)
+  identified the GuC dying while waking the GPU from RC6; the fix is in
+  PCODE, which Intel packages in OEM firmware (Lenovo's ME updates; its
+  readme lists PCODE/DCODE fields), not in a kernel driver. Required
+  version: **CSME >= 18.1.18.2644**.
+  [Launchpad 2085434](https://bugs.launchpad.net/ubuntu/+source/linux-signed-oem-6.8/+bug/2085434)
+  tracks the same i915 signature on Meteor Lake across multiple users
+  (ThinkPad X1 Carbon Gen 12, E14 Gen 6 on BIOS 1.21, ThinkBook 14 G7 IML,
+  TUXEDO and other laptops);
+  [Dasharo #1786](https://github.com/Dasharo/dasharo-issues/issues/1786)
+  documents the RC6/RenderStandby mechanism and BIOS-toggle workaround. A
+  ThinkPad P1 Gen 7 (21KV/21KW) reporter in issue 14469 reported hangs
+  stopped for 26+ days after CSME 18.1.18.2724, while BIOS 1.19 and CSME
+  18.0.15.2515 did not fix them. What does not fix it: Ubuntu 24.04/HWE
+  kernels (6.14–6.17 and 7.0 still reproduce), the `xe` driver (worse on
+  some models), `i915.enable_guc=0/2` (some MTL laptops fail to boot),
+  `i915.enable_dc=0` and `i915.enable_psr=0` (PSR is already off here);
+  disabling VT-d only reduced how often it froze. Lenovo ME packages are
+  normally Windows-only installers: P1 Gen 7 `N48RG03W` = 18.1.18.2724 and
+  `N48RG04W` = 18.1.21.2911 (requires BIOS >= N48ET32W); E14 Gen 6 /
+  E16 Gen 2 / R14 Gen 6 `R2JMG18W_v2` = 18.1.21.2911. LVFS metadata checked
+  on 2026-12-27 had no E14 Gen 6/P1 Gen 7 ME update, though LVFS has served
+  ME updates on some ThinkPads, so re-check `fwupdmgr get-updates`. The
+  tracked `i915-rc6-hold.service` forcewake hold remains an unproven
+  temporary workaround with an idle-power cost; heavier fallbacks are a
+  Lenovo BIOS RenderStandby/RC6 toggle if exposed, or a custom kernel
+  re-adding `i915.enable_rc6` (e.g.
+  [linux-okhsunrog-lts](https://github.com/okhsunrog/linux-okhsunrog-lts)),
+  neither installed.
+- PENDING(ubuntu): **check exact ThinkPad model and Intel ME/PCODE firmware**
+  — run:
+  `cat /sys/class/dmi/id/product_name /sys/class/dmi/id/product_version /sys/class/dmi/id/bios_version /sys/class/dmi/id/board_version`;
+  `cat /sys/class/mei/mei0/fw_ver`;
+  `fwupdmgr get-devices`; `fwupdmgr get-updates`. Record the model, BIOS and
+  ME/PCODE versions in this ledger (no serial numbers or raw logs). The ME
+  firmware must be `>= 18.1.18.2644`; if `mei0` is missing, read the Intel
+  Management Engine version from `fwupdmgr get-devices` (fwupd may shorten
+  18.x to a 0.x/1.x display value; confirm the four-part version). If older
+  than 18.1.18.2644, hand the exact model and versions to IT/Lenovo support
+  (see the IT escalation PENDING below) and re-check
+  `fwupdmgr get-updates` periodically. Lenovo ME/PCODE packages are normally
+  Windows-only installers, or an LVFS/fwupd update when offered for that
+  model; do not flash a package for a different model and never share
+  LUKS/TPM/disk passphrases. Added 2026-12-27.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
@@ -427,9 +474,20 @@ direction.
   will not work); use `EDGE_DISABLE_GPU=1` or turn Edge's system setting off
   for an emergency software fallback. If a freeze recurs, keep
   `sudo journalctl -k -b -1` locally with sudo, do not commit raw logs, and
-  continue via the IT escalation PENDING above. Added 2026-12-27.
-- PENDING(ubuntu): escalate the failed GPU reset to IT for hardware
-  diagnostics and a supported newer graphics stack. Added 2026-12-15.
+  continue via the firmware-check and IT escalation PENDING items in this
+  ledger. Added 2026-12-27.
+- PENDING(ubuntu): **escalate the GPU freeze to IT / Lenovo support for the
+  permanent firmware fix** — first run the model/ME check PENDING item above
+  and give IT the exact ThinkPad model, BIOS and Intel ME/PCODE version.
+  Request the Lenovo CSME/PCODE firmware `>= 18.1.18.2644` and current BIOS
+  for that exact model; Lenovo ME packages are normally Windows-only
+  installers (or an LVFS/fwupd update when offered for that model), so IT
+  may need to apply it from Windows or a supported firmware tool. Explain
+  that `i915-rc6-hold.service` is only a temporary RC6-blocking workaround
+  with an idle-power cost and does not fix the firmware bug; a custom kernel
+  re-adding `i915.enable_rc6` is a heavier fallback if no firmware is
+  available. Do not share LUKS/TPM/disk passphrases or commit raw
+  crash/corporate logs. Added 2026-12-15; updated 2026-12-27.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate

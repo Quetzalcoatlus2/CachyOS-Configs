@@ -569,3 +569,12 @@ the tracked `home/.zshrc` (deployed live): it is now a function that prints a
 message when `pacman -Qtdq` is empty instead of running `pacman -Rns` with no
 targets, and passes orphan package names as separate arguments (verified with
 zero- and two-orphan stubs). `zsh -n` and ShellCheck pass.
+
+Ubuntu GPU-freeze research 2026-12-27: the ThinkPad's i915/GuC failures match
+upstream i915 issue 14469 and Launchpad 2085434; the permanent fix is Intel
+PCODE/CSME firmware >= 18.1.18.2644 delivered through a Lenovo ME/BIOS
+update, not a newer Ubuntu kernel or `xe`/`i915.enable_*` parameters. The
+sources, affected models, Lenovo package details, and the local DMI/ME check
+and IT escalation PENDING commands are recorded in
+`ubuntu-thinkpad/README.md`. No CachyOS files were changed by this research;
+the Ubuntu `i915-rc6-hold.service` guard remains a temporary workaround.
