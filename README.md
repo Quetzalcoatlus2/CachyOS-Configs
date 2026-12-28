@@ -588,12 +588,15 @@ fwupd reports "No updates available"). `fwupdmgr get-history` confirms
 that version was successfully installed **2026-09-18**, before both the
 Nov 17 and Dec 15 hangs; the Dec 15 crash therefore conclusively makes this
 laptop a counterexample to CSME >= 18.1.18.2644 being a sufficient or
-permanent fix on this hardware. No ME update remains to flash. RC6 hold is
-a plausible workaround, but the Ubuntu agent still needs to verify the
-service is installed/active and that RC6 residency stops; it has not been
-shown to prevent a recurrence. Edge GPU-off is an app-specific exposure
-reduction, not a system fix, and its latest guard-gated wrapper deployment
-is pending verification. Next steps are RC6/Edge state verification, an
+permanent fix on this hardware. No ME update remains to flash. Historical
+2026-12-22 owner output shows the earlier RC6 unit was installed, enabled
+and active and both RC6 residency values stayed constant over 20 s; the
+hardened unit from 2026-12-28 still needs deployment and verification, and
+the hold has not been shown to prevent a recurrence. Edge GPU handling
+(software GPU unless the RC6 guard is active) is an app-specific exposure
+reduction, not a system fix; the guard-gated wrapper, both desktop entries
+and rewriting generated PWA launchers that bypass the wrapper are pending
+verification. Next steps are RC6/Edge state verification, an
 upstream counterexample report, and Lenovo/IT hardware diagnostics. Sources,
 affected models, Lenovo package details, and IT escalation PENDING commands
 are recorded in `ubuntu-thinkpad/README.md`. No CachyOS files were changed by

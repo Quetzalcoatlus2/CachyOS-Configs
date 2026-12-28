@@ -130,9 +130,14 @@ direction.
   issue is Intel-specific, unlike this host's AMD Raven GPU.
 - PENDING(ubuntu): **GPU freeze workaround and root items** — from the
   repository root run `sudo bash ubuntu-thinkpad/apply-root-pending.sh`. It
-  saves the freeze kernel log to `~/crash-logs/`, installs and enables
-  `i915-rc6-hold.service`, checks that RC6 residency stops advancing, and
-  applies the battery helper, root Micro and LLMNR items. Added 2026-12-22.
+  saves the freeze kernel log to `~/crash-logs/`, installs and enables the
+  hardened `i915-rc6-hold.service` (holds every matching
+  `i915_forcewake_user`, fails if none), verifies that RC6 residency is
+  readable, non-empty and stops advancing, and applies the battery helper,
+  root Micro and LLMNR items. A 2026-12-22 owner run installed the earlier
+  single-match unit and showed it `enabled`/`active` with stable residency
+  over 20 s (see the 2026-12-22 entry); re-run for the hardened unit and
+  remaining verification. Added 2026-12-22; updated 2026-12-28.
 - `2026-12-22`: another hard freeze (boot ended abruptly at 12:21 on kernel
   `6.8.0-149`; `6.8.0-163` was installed afterwards and its changelog shows no
   Meteor Lake GT/GuC/forcewake fix). The collected kernel log is now tracked at
@@ -159,6 +164,14 @@ direction.
   is available. The earlier Ubuntu 24.04/newer-kernel idea is superseded by
   the research below; Intel's >=18.1.18.2644 CSME threshold did not prevent
   recurrence on this laptop.
+  That evening the owner ran `apply-root-pending.sh`; the uploaded Copilot
+  export (`gpu-crash/copilot-investigation.json`, request timestamp
+  2026-12-22 18:14 +01:00) preserves the check: `i915-rc6-hold.service` was
+  `enabled` and `active`, both `rc6_residency_ms` values stayed
+  `3805673 4550596` across 20 seconds, and the installed battery helper,
+  old single-match service and LLMNR drop-in matched the then-current
+  repository. This confirms the original unit held RC6 on this single-i915
+  laptop; it does not verify the hardened unit added in `a7d3317`.
 - `2026-12-27`: **GPU freeze research: issue-14469 signature confirmed;
   Intel's CSME/PCODE >= 18.1.18.2644 threshold is vendor guidance, not a
   confirmed permanent fix (ME version confirmed 2026-12-27: already
@@ -351,16 +364,21 @@ direction.
   evidence are in `gpu-crash/` and `crash-logs/`; the Dec 22 hibernate/xHCI
   freeze remains a separate, unconfirmed i915 event.
   **RC6 mitigation status:** `i915-rc6-hold.service` is only a proposed
-  workaround (keep `forcewake_user` open to block RC6); repository
-  `PENDING(ubuntu)` still asks to run `sudo bash
-  ubuntu-thinkpad/apply-root-pending.sh`. No fresh owner output confirms
-  that service is installed/active on the ThinkPad. First check
-  `systemctl is-active i915-rc6-hold.service` and compare
-  `/sys/class/drm/card*/gt/gt*/rc6_residency_ms` across 5 seconds. A stable
-  residency value confirms the guard is holding RC6, **not** that it
-  prevents future hangs. It has an idle-power cost; disable with
+  workaround (keep `forcewake_user` open to block RC6). Historical owner
+  output from 2026-12-22 (preserved in
+  `gpu-crash/copilot-investigation.json`, see the 2026-12-22 entry) shows
+  the earlier single-match unit was `enabled`/`active` and both
+  `rc6_residency_ms` values stayed constant over 20 s. That does not verify
+  the hardened unit added in `a7d3317` (holds every matching
+  `i915_forcewake_user`, fails if none), so repository `PENDING(ubuntu)`
+  still asks to re-run `sudo bash ubuntu-thinkpad/apply-root-pending.sh`.
+  Verify `systemctl is-active i915-rc6-hold.service` prints `active` and
+  that `/sys/class/drm/card*/gt/gt*/rc6_residency_ms` are readable,
+  non-empty and unchanged across 5 seconds. Stable residency confirms the
+  guard is holding RC6, **not** that it prevents future hangs. It has an
+  idle-power cost; disable with
   `sudo systemctl disable --now i915-rc6-hold.service` if needed.
-  **Edge GPU-off status:** Edge's profile was confirmed GPU acceleration
+  **Edge GPU status:** Edge's profile was confirmed GPU acceleration
   `false` on Dec 22, and isolated wrapper launches did start with GL
   disabled/no Intel rendering at startup; neither was an endurance test or
   proof of whole-system protection. A Dec 8 freeze log identified an Edge
@@ -368,12 +386,19 @@ direction.
   reasonable app-specific precaution, not a fix for other GPU clients. The
   Dec 27 wrapper now allows hardware acceleration only when the RC6 guard
   is active; otherwise it forces `--disable-gpu` and disables accelerated
-  encode/decode. The repo still has `PENDING(ubuntu)` to install/verify
-  that wrapper and restore Edge's own acceleration preference for Meet
-  WebGL backgrounds. Thus the current live wrapper/profile state is not
-  confirmed; if Edge's profile remains off, Meet backgrounds will not work.
-  Do not enable Edge GPU acceleration until the guard is active and
-  residency is verified. `EDGE_DISABLE_GPU=1` is the software fallback;
+  encode/decode. Known launcher gap: the existing PWA desktop entry
+  `~/.local/share/applications/msedge-mjoklplbddabcmpepnokjaffbmgbkkgg-Profile_1.desktop`
+  has `Exec=/opt/microsoft/msedge/microsoft-edge ...`, bypassing the
+  wrapper; Edge can also regenerate such entries with the vendor path.
+  The repo still has `PENDING(ubuntu)` to install/verify the wrapper and
+  both Edge desktop entries, rewrite generated `msedge-*.desktop`
+  launchers through the wrapper, and restore Edge's own acceleration
+  preference for Meet WebGL backgrounds. Thus the current live
+  wrapper/profile/PWA state is not confirmed; if Edge's profile remains
+  off or a PWA bypasses the wrapper, Meet backgrounds/hardware rendering
+  will not work as intended. Do not enable Edge GPU acceleration until the
+  guard is active and residency is verified. `EDGE_DISABLE_GPU=1` forces
+  the software fallback even with the guard active (quit Edge first);
   `EDGE_ENABLE_GPU=1` is diagnostic-only, bypasses the guard, and is not
   recommended for routine use.
   **Other unproven ideas:** Balanced/non-Performance power profile and
@@ -401,6 +426,20 @@ direction.
   changes were made. Collected the live CachyOS qBittorrent window layout
   so `sync.sh check` reports no drift again; the Windows backup folder was
   untouched and no torrent was resumed.
+- `2026-12-28` (second review pass): reconciled the ledger with the
+  historical owner output preserved in
+  `gpu-crash/copilot-investigation.json` (the 2026-12-22 run showed the
+  earlier RC6 unit enabled/active with both residencies stable over 20 s,
+  while the hardened unit from `a7d3317` still needs deployment and
+  verification). Added the generated-PWA launcher bypass and both tracked
+  Edge desktop entries to the Edge PENDING commands and verification
+  (`Exec=/opt/microsoft/msedge/microsoft-edge` in `msedge-*.desktop`
+  bypasses the wrapper; re-check after Edge regenerates PWA entries), and
+  corrected the 2026-12-15 claim that the existing local PWA used the
+  wrapper. Corrected `EDGE_DISABLE_GPU=1` wording: it forces the software
+  fallback when the guard is active, while an inactive guard already falls
+  back to software GPU. Only the two README files changed; no CachyOS or
+  live Ubuntu state was changed and no deployment is needed.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
@@ -633,14 +672,18 @@ direction.
 - Edge mitigation, `2026-12-15`: the captured Edge parent lacked
   `--disable-gpu`; the replacement GPU process had already recorded three
   crashes when it reported GL disabled. After reboot the live browser was
-  again using Intel rendering. Both user commands, the Sway shortcut,
-  desktop IDs and the existing local PWA now use the wrapper, which disables
-  GPU rendering and accelerated video encode/decode. Edge may regenerate
-  PWA entries. `EDGE_ENABLE_GPU=1` bypasses only the wrapper flags.
-  In isolated Wayland sessions both the wrapper and Edge's persistent
-  graphics preference independently started Edge with GL disabled, zero
-  recent GPU crashes and no observed Intel rendering/video work at startup.
-  This was not a Meet endurance test or an i915 driver fix.
+  again using Intel rendering. Both user commands, the Sway shortcut and
+  both Edge desktop IDs now use the wrapper, which disables GPU rendering
+  and accelerated video encode/decode. The existing local PWA did **not**:
+  its `msedge-mjoklplbddabcmpepnokjaffbmgbkkgg-Profile_1.desktop` entry
+  still executed `/opt/microsoft/msedge/microsoft-edge` directly (found in
+  the 2026-12-28 review), and Edge may regenerate PWA entries with the
+  vendor path; the Edge PENDING item covers rewriting and checking them.
+  `EDGE_ENABLE_GPU=1` bypasses only the wrapper flags. In isolated Wayland
+  sessions both the wrapper and Edge's persistent graphics preference
+  independently started Edge with GL disabled, zero recent GPU crashes and
+  no observed Intel rendering/video work at startup. This was not a Meet
+  endurance test or an i915 driver fix.
 - Edge graphics acceleration: confirmed off on `2026-12-22` (profile
   preference `false`, running GPU process has `--use-gl=disabled`). The
   2026-12-27 entry below supersedes the keep-it-off policy now that Meet
@@ -652,13 +695,13 @@ direction.
   active; when the guard is absent/inactive it keeps the software-GPU flags
   (`--disable-gpu --disable-accelerated-video-decode
   --disable-accelerated-video-encode`). `EDGE_DISABLE_GPU=1` forces software
-  rendering, `EDGE_ENABLE_GPU=1` forces hardware rendering for a one-off
-  diagnostic even without the guard, and the visible desktop entry is again
-  named plain "Microsoft Edge". Turning off Edge's own "Use graphics
-  acceleration when available" setting still overrides the wrapper, so that
-  profile setting must be enabled too. This is not proof that the RC6
-  workaround eliminates the i915 hang; leave the IT escalation pending and
-  treat any recurrence as a driver/device issue.
+  rendering even if the guard is active, `EDGE_ENABLE_GPU=1` forces hardware
+  rendering for a one-off diagnostic even without the guard, and the visible
+  desktop entry is again named plain "Microsoft Edge". Turning off Edge's
+  own "Use graphics acceleration when available" setting still overrides the
+  wrapper, so that profile setting must be enabled too. This is not proof
+  that the RC6 workaround eliminates the i915 hang; leave the IT escalation
+  pending and treat any recurrence as a driver/device issue.
 - PENDING(ubuntu): **restore Edge hardware acceleration for Google Meet
   backgrounds** — from the repository root, first ensure the RC6 guard is
   active and actually holding the GPU out of RC6:
@@ -666,12 +709,24 @@ direction.
   then verify `systemctl is-active i915-rc6-hold.service` prints `active` and
   `a=$(cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms); sleep 5; b=$(cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms); printf '%s -> %s\n' "$a" "$b"`
   shows identical non-empty values 5 seconds apart. Install the updated
-  wrapper and desktop entry:
-  `install -m 0755 ubuntu-thinkpad/.local/bin/microsoft-edge-stable "$HOME/.local/bin/microsoft-edge-stable"`
+  wrapper and both Edge desktop entries:
+  `install -m 0755 ubuntu-thinkpad/.local/bin/microsoft-edge-stable "$HOME/.local/bin/microsoft-edge-stable"`,
+  `install -m 0644 ubuntu-thinkpad/.local/share/applications/microsoft-edge.desktop "$HOME/.local/share/applications/microsoft-edge.desktop"`
   and
-  `install -m 0644 ubuntu-thinkpad/.local/share/applications/microsoft-edge.desktop "$HOME/.local/share/applications/microsoft-edge.desktop"`.
-  Fully quit Edge including PWAs, open `edge://settings/system`, enable
-  "Use graphics acceleration when available", and Restart. Confirm
+  `install -m 0644 ubuntu-thinkpad/.local/share/applications/com.microsoft.Edge.desktop "$HOME/.local/share/applications/com.microsoft.Edge.desktop"`.
+  Rewrite generated PWA launchers that call the vendor binary directly (for
+  example `msedge-mjoklplbddabcmpepnokjaffbmgbkkgg-Profile_1.desktop` had
+  `Exec=/opt/microsoft/msedge/microsoft-edge "--profile-directory=Profile 1" ...`):
+  `for f in "$HOME"/.local/share/applications/msedge-*.desktop; do [ -e "$f" ] || continue; sed -i -E 's#^Exec=/(opt/microsoft/msedge/(microsoft-edge|msedge)|usr/bin/microsoft-edge(-stable)?)( |$)#Exec='"$HOME"'/.local/bin/microsoft-edge-stable\4#' "$f"; done`.
+  Verify no Edge desktop file still bypasses the wrapper:
+  `find "$HOME/.local/share/applications" "$HOME/.config/autostart" -name '*.desktop' -exec grep -lE '^Exec=(/opt/microsoft/msedge/|/usr/bin/microsoft-edge)' {} + 2>/dev/null`
+  must print nothing, and for any `msedge-*.desktop` entries,
+  `grep -H '^Exec=' "$HOME"/.local/share/applications/msedge-*.desktop`
+  must show `$HOME/.local/bin/microsoft-edge-stable` (re-run the rewrite and
+  checks after Edge updates or PWA creation, since Edge may regenerate direct
+  vendor entries). Fully quit Edge including PWAs, open
+  `edge://settings/system`, enable "Use graphics acceleration when
+  available", and Restart. Confirm
   `jq -r '.hardware_acceleration_mode.enabled' "$HOME/.config/microsoft-edge/Local State"`
   prints `true`. Launch Edge via Super+Shift+B; in `edge://gpu`
   WebGL2 must be hardware accelerated, `ps -eo args | grep -- '--type=gpu-process' | grep -i '[e]dge' | grep -E -- '--disable-gpu|--use-gl=disabled'`
@@ -679,11 +734,13 @@ direction.
   (Settings → Backgrounds and effects → Blur or upload a background) must
   show a live preview. If the guard is inactive the wrapper intentionally
   falls back to the software GPU (WebGL2 unavailable, so Meet backgrounds
-  will not work); use `EDGE_DISABLE_GPU=1` or turn Edge's system setting off
-  for an emergency software fallback. If a freeze recurs, keep
-  `sudo journalctl -k -b -1` locally with sudo, retain the log for diagnosis,
-  and continue via the RC6-service verification and IT escalation PENDING
-  items in this ledger. Added 2026-12-27.
+  will not work). To force that software fallback while the guard is
+  active, quit Edge and launch
+  `EDGE_DISABLE_GPU=1 "$HOME/.local/bin/microsoft-edge-stable"` (turning
+  Edge's system setting off also overrides the wrapper). If a freeze recurs,
+  keep `sudo journalctl -k -b -1` locally with sudo, retain the log for
+  diagnosis, and continue via the RC6-service verification and IT escalation
+  PENDING items in this ledger. Added 2026-12-27; updated 2026-12-28.
 - PENDING(ubuntu): **escalate the GPU freeze to IT / Lenovo support with the
   counterexample evidence** — give IT the exact ThinkPad model (T16 Gen 3
   `21MQS3MC02`, Core Ultra 7 165U, Meteor Lake-P `8086:7d55`), BIOS
