@@ -23,16 +23,25 @@ save_freeze_log() {
 
 rc6_hold() {
     local unit=i915-rc6-hold.service before after
+    local -a files=(/sys/class/drm/card*/gt/gt*/rc6_residency_ms)
     install -o root -g root -m 0644 "$src/etc/systemd/system/$unit" "/etc/systemd/system/$unit" || return 1
     systemctl daemon-reload && systemctl enable "$unit" && systemctl restart "$unit" || return 1
     sleep 2
-    before=$(cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms)
+    if ! systemctl is-active --quiet "$unit"; then
+        echo "FAILED: $unit is not active." >&2
+        return 1
+    fi
+    if [[ ! -e ${files[0]} ]]; then
+        echo "FAILED: no rc6_residency_ms found; cannot verify the guard." >&2
+        return 1
+    fi
+    before=$(cat "${files[@]}") || { echo "FAILED: cannot read RC6 residency." >&2; return 1; }
     sleep 5
-    after=$(cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms)
-    if [[ $before == "$after" ]] && systemctl is-active --quiet "$unit"; then
-        echo "OK: GPU did not enter RC6 during 5 s."
+    after=$(cat "${files[@]}") || { echo "FAILED: cannot read RC6 residency." >&2; return 1; }
+    if [[ -n $before && $before == "$after" ]]; then
+        echo "OK: GPU did not enter RC6 during 5 s (rc6_residency_ms=$after)."
     else
-        echo "FAILED: RC6 residency changed or the service is not running." >&2
+        echo "FAILED: RC6 residency changed or is unreadable ($before -> $after)." >&2
         return 1
     fi
 }

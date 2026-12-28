@@ -151,7 +151,8 @@ direction.
   ties this Meteor Lake GuC failure to RC6 wake-up. It is a workaround, not a
   proven fix on this laptop, and costs idle power. Check:
   `cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms` twice; the values must
-  not change. Undo: `sudo systemctl disable --now i915-rc6-hold.service`.
+  be readable, non-empty and not change. Undo:
+  `sudo systemctl disable --now i915-rc6-hold.service`.
   If it still freezes with RC6 blocked, the remaining routes are hardware
   diagnostics through IT/Lenovo and reporting the dated counterexample
   upstream; the latest ME firmware is already installed and no newer update
@@ -275,8 +276,9 @@ direction.
   so the CSME-update PENDING from 2026-12-27 is withdrawn as moot. The
   recovery image matching 18.1.21.2911 while FITC stays at the factory
   18.0.5.2141 shows the ME was field-updated after 2026-06-30 (the first
-  1.21.2911 LVFS publication); the exact flash date is the remaining
-  unknown (PENDING below). No firmware was flashed by this check.
+  1.21.2911 LVFS publication); `fwupdmgr get-history` later pinned the
+  successful update to 2026-09-18 (see below). No firmware was flashed by
+  this check.
 - `2026-12-27`: **Counterexample to Intel's CSME >= 18.1.18.2644 fix
   threshold — this laptop hit the issue-14469 signature with the "fixed"
   CSME already installed (confirmed by fwupd history on 2026-12-27).**
@@ -293,7 +295,8 @@ direction.
   165U, Meteor Lake-P `8086:7d55`, BIOS `N47ET32W` 1.21, CSME
   18.1.21.2911 Corporate, kernel 6.8.0-149/163, signature Nov 17 and
   Dec 15) and a Lenovo/IT hardware-diagnostics case.
-  `i915-rc6-hold.service` remains the primary mitigation. Unverified
+  The proposed `i915-rc6-hold.service` guard remains the primary mitigation
+  once installed and verified. Unverified
   upstream anecdotes that may reduce frequency: avoiding a sustained
   "Performance" platform profile, and `intel_pstate=passive` plus disabled
   hyper-threading (X-m7 reported ~2 months clean on unchanged firmware).
@@ -320,7 +323,15 @@ direction.
   output records System Firmware history last modified Nov 2 with previous
   BIOS 1.18 and offered target 1.19; current BIOS 1.21 was separately
   confirmed by dmidecode as N47ET32W (release date Nov 17), so fwupd history
-  does not explain the final 1.19→1.21 transition. The user's follow-up
+  does not explain the final 1.19→1.21 transition. Older 2026-09-16 history
+  entries are stale/superseded, not pending: Embedded Controller
+  `0.1.7`→`0.1.11` and the earlier Intel ME component (GUID `76ab0e88…`,
+  `0.5.2141`→`0.15.2515`) show `Needs reboot` / "An update is in
+  progress", and UEFI dbx `20230501`→`20260707` is `Failed` ("failed to run
+  update on reboot: expected 20260707 and got (null)"). The currently
+  attached devices report `Update State: Success` and `fwupdmgr get-updates`
+  reports none; do not treat those older entries as pending updates. The
+  user's follow-up
   `sudo journalctl _COMM=fwupdmgr --since "2026-12-01" --no-pager | grep
   -viE 'refresh|get-'` shows only LVFS metadata refreshes on Dec 11–27,
   no post-Dec 1 update/install invocation. dpkg/apt history starts with
@@ -376,6 +387,20 @@ direction.
   another CSME flash. The owner's `zsh: parse error near newline` appeared
   before the latest commands, but `fwupdmgr get-history` and the journal
   query both ran and returned the evidence above.
+- `2026-12-28` (review pass): rechecked upstream issue 14469 (still
+  opened, 160 notes, updated 2026-12-13). Fixed the remaining stale
+  "exact flash date unknown" line from the 2026-12-27 ME check (it now
+  points to the 2026-09-18 history result) and documented the stale,
+  superseded 2026-09-16 fwupd history entries (EC/old-ME `Needs reboot`,
+  failed UEFI dbx) so they are not mistaken for pending updates. Hardened
+  the RC6 guard: `i915-rc6-hold.service` now holds every matching
+  `i915_forcewake_user` file (the old `exec` inside the loop held only the
+  first) and fails instead of sleeping when none exists;
+  `apply-root-pending.sh` now refuses a missing or unreadable
+  `rc6_residency_ms` check instead of falsely printing OK. No live Ubuntu
+  changes were made. Collected the live CachyOS qBittorrent window layout
+  so `sync.sh check` reports no drift again; the Windows backup folder was
+  untouched and no torrent was resumed.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
@@ -640,8 +665,8 @@ direction.
   `systemctl is-active --quiet i915-rc6-hold.service || sudo bash ubuntu-thinkpad/apply-root-pending.sh`,
   then verify `systemctl is-active i915-rc6-hold.service` prints `active` and
   `a=$(cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms); sleep 5; b=$(cat /sys/class/drm/card*/gt/gt*/rc6_residency_ms); printf '%s -> %s\n' "$a" "$b"`
-  shows identical values 5 seconds apart. Install the updated wrapper and
-  desktop entry:
+  shows identical non-empty values 5 seconds apart. Install the updated
+  wrapper and desktop entry:
   `install -m 0755 ubuntu-thinkpad/.local/bin/microsoft-edge-stable "$HOME/.local/bin/microsoft-edge-stable"`
   and
   `install -m 0644 ubuntu-thinkpad/.local/share/applications/microsoft-edge.desktop "$HOME/.local/share/applications/microsoft-edge.desktop"`.
@@ -657,8 +682,8 @@ direction.
   will not work); use `EDGE_DISABLE_GPU=1` or turn Edge's system setting off
   for an emergency software fallback. If a freeze recurs, keep
   `sudo journalctl -k -b -1` locally with sudo, retain the log for diagnosis,
-  and continue via the RC6-service verification and IT escalation PENDING items in this
-  ledger. Added 2026-12-27.
+  and continue via the RC6-service verification and IT escalation PENDING
+  items in this ledger. Added 2026-12-27.
 - PENDING(ubuntu): **escalate the GPU freeze to IT / Lenovo support with the
   counterexample evidence** — give IT the exact ThinkPad model (T16 Gen 3
   `21MQS3MC02`, Core Ultra 7 165U, Meteor Lake-P `8086:7d55`), BIOS
@@ -676,7 +701,7 @@ direction.
   with an idle-power cost; a custom kernel re-adding `i915.enable_rc6`
   is a heavier fallback. Do not share LUKS/TPM/disk passphrases; raw
   crash logs are tracked in `crash-logs/` and `gpu-crash/`. Added
-  2026-12-15; updated 2026-12-27 and 2026-12-27.
+  2026-12-15; updated 2026-12-27.
 - Live idle handling: `swayidle` is running with a 3600-second lock timeout and
   a 3900-second display-power timeout.
 - Verified system files: the Wi-Fi dispatcher and suspend-then-hibernate

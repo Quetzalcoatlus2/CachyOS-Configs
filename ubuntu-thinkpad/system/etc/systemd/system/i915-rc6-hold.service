@@ -4,8 +4,9 @@ RequiresMountsFor=/sys/kernel/debug
 After=systemd-modules-load.service
 
 [Service]
-# i915 holds a forcewake reference on every GT while this debugfs file is open.
-ExecStart=/bin/sh -c 'for f in /sys/kernel/debug/dri/*/i915_forcewake_user; do exec sleep infinity 3<"$$f"; done'
+# i915 holds a forcewake reference while a debugfs file is open; hold all
+# matches (fail if none) and inherit the open descriptors into sleep.
+ExecStart=/bin/sh -c 'n=3; for f in /sys/kernel/debug/dri/*/i915_forcewake_user; do [ -e "$$f" ] || continue; eval "exec $$n<\"$$f\"" || exit 1; n=$$((n + 1)); done; [ "$$n" -gt 3 ] || exit 1; exec sleep infinity'
 Restart=on-failure
 RestartSec=10
 

@@ -595,7 +595,7 @@ shown to prevent a recurrence. Edge GPU-off is an app-specific exposure
 reduction, not a system fix, and its latest guard-gated wrapper deployment
 is pending verification. Next steps are RC6/Edge state verification, an
 upstream counterexample report, and Lenovo/IT hardware diagnostics. Sources,
-affected models, Lenovo package details, and IT escalation PENDING commands are
-recorded in `ubuntu-thinkpad/README.md`. No CachyOS files were changed by
+affected models, Lenovo package details, and IT escalation PENDING commands
+are recorded in `ubuntu-thinkpad/README.md`. No CachyOS files were changed by
 this research; the Ubuntu `i915-rc6-hold.service` guard remains a temporary
 workaround.
