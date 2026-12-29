@@ -67,7 +67,9 @@ if [ -n "$seat" ] && [ -n "${x:-}" ] && [ -n "${y:-}" ]; then
 fi
 
 # Replace the previous OSD instead of stacking one notification per keypress.
-idfile="${XDG_RUNTIME_DIR:-/tmp}/sway-focus-osd-${UID}.id"
+state_dir=${XDG_RUNTIME_DIR:-$HOME/.cache}
+[ -d "$state_dir" ] || mkdir -p -- "$state_dir"
+idfile="$state_dir/sway-focus-osd-${UID}.id"
 replaces=()
 if [ -s "$idfile" ]; then
     read -r oldid < "$idfile" || true

@@ -104,11 +104,12 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
-    LOCK_FILE="$XDG_RUNTIME_DIR/waybar-update-all-$(id -u).lock"
-else
-    LOCK_FILE="/tmp/waybar-update-all-$(id -u).lock"
+LOCK_DIR="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+if [[ ! -d $LOCK_DIR ]] && ! mkdir -p -- "$LOCK_DIR"; then
+    err "Cannot create lock directory: $LOCK_DIR"
+    exit 1
 fi
+LOCK_FILE="$LOCK_DIR/waybar-update-all-$(id -u).lock"
 if ! exec 9>"$LOCK_FILE"; then
     err "Cannot create workflow lock: $LOCK_FILE"
     exit 1

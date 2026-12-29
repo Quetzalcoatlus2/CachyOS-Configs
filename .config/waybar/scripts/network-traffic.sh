@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 
-STATE_FILE="${XDG_RUNTIME_DIR:-/dev/shm}/waybar_net_state"
-META_FILE="${XDG_RUNTIME_DIR:-/dev/shm}/waybar_net_meta"
+NET_RUNTIME="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+[ -d "$NET_RUNTIME" ] || mkdir -p -- "$NET_RUNTIME" || exit 1
+umask 077
+STATE_FILE="$NET_RUNTIME/waybar_net_state-$UID"
+META_FILE="$NET_RUNTIME/waybar_net_meta-$UID"
 
 # Set the named variable to the formatted rate. Using printf -v avoids a
 # command-substitution subshell for each rate; this runs twice per second.
@@ -79,16 +82,29 @@ while true; do
     rate=""
     bssid=""
     if [[ -f "$META_FILE" ]]; then
-        IFS='|' read -r m_iface m_time m_ip m_cidr m_ssid m_chan m_freq m_band m_rate m_bssid < "$META_FILE"
-        if [[ "$m_iface" == "$iface" ]] && (( now_sec - m_time < 15 )) && [[ -n "$m_ip" ]]; then
-            ip_addr="$m_ip"
-            cidr="$m_cidr"
-            ssid="$m_ssid"
-            chan="$m_chan"
-            freq="$m_freq"
-            band="$m_band"
-            rate="$m_rate"
-            bssid="$m_bssid"
+        m_iface="" m_time=0 m_ip="" m_cidr="" m_ssid="" m_chan="" m_freq="" m_band="" m_rate="" m_bssid=""
+        if {
+            IFS= read -r -d '' m_iface &&
+            IFS= read -r -d '' m_time &&
+            IFS= read -r -d '' m_ip &&
+            IFS= read -r -d '' m_cidr &&
+            IFS= read -r -d '' m_ssid &&
+            IFS= read -r -d '' m_chan &&
+            IFS= read -r -d '' m_freq &&
+            IFS= read -r -d '' m_band &&
+            IFS= read -r -d '' m_rate &&
+            IFS= read -r -d '' m_bssid
+        } 2>/dev/null < "$META_FILE"; then
+            if [[ "$m_iface" == "$iface" ]] && (( now_sec - m_time < 15 )) && [[ -n "$m_ip" ]]; then
+                ip_addr="$m_ip"
+                cidr="$m_cidr"
+                ssid="$m_ssid"
+                chan="$m_chan"
+                freq="$m_freq"
+                band="$m_band"
+                rate="$m_rate"
+                bssid="$m_bssid"
+            fi
         fi
     fi
 
@@ -102,12 +118,30 @@ while true; do
         done < <(ip -4 -o addr show dev "$iface" 2>/dev/null)
 
         if [[ -d "/sys/class/net/$iface/wireless" ]]; then
-            ssid_out=$(nmcli -g GENERAL.CONNECTION dev show "$iface" 2>/dev/null)
-            if [[ -n "$ssid_out" ]]; then
-                # Keep quotes and backslashes from breaking the JSON string.
-                ssid=${ssid_out//\\/\\\\}
-                ssid=${ssid//\"/\\\"}
+            link_info=$(iw dev "$iface" link 2>/dev/null)
+            link_ssid=""
+            while IFS= read -r line; do
+                case "$line" in
+                    *"SSID: "*)
+                        link_ssid=${line#*SSID: }
+                        break
+                        ;;
+                esac
+            done <<< "$link_info"
+            if [[ -z "$link_ssid" ]]; then
+                nm_wifi=$(nmcli -t -f ACTIVE,SSID dev wifi list --rescan no 2>/dev/null)
+                while IFS= read -r line; do
+                    case "$line" in
+                        yes:*)
+                            link_ssid=${line#yes:}
+                            # nmcli terse mode escapes ':' and '\'; undo that first.
+                            link_ssid=$(printf '%s' "$link_ssid" | sed 's/\\:/:/g; s/\\\\/\\/g')
+                            break
+                            ;;
+                    esac
+                done <<< "$nm_wifi"
             fi
+            [[ -n "$link_ssid" ]] && ssid="$link_ssid"
             wifi_info=$(iw dev "$iface" info 2>/dev/null)
             if [[ "$wifi_info" =~ channel[[:space:]]+([0-9]+)[[:space:]]+\(([0-9]+)[[:space:]]*MHz ]]; then
                 chan="${BASH_REMATCH[1]}"
@@ -122,7 +156,6 @@ while true; do
                     band="2.4 GHz"
                 fi
             fi
-            link_info=$(iw dev "$iface" link 2>/dev/null)
             if [[ "$link_info" =~ rx[[:space:]]bitrate:[[:space:]]+([^[:space:]]+[[:space:]]+[^[:space:]]+) ]]; then
                 rate="${BASH_REMATCH[1]}"
             fi
@@ -130,8 +163,17 @@ while true; do
                 bssid="${BASH_REMATCH[1]}"
             fi
         fi
-        printf "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" "$chan" "$freq" "$band" "$rate" "$bssid" > "$META_FILE"
+        printf "%s\0" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" "$chan" "$freq" "$band" "$rate" "$bssid" > "$META_FILE"
     fi
+
+    # Escape the raw SSID for JSON. Keep the raw value for the metadata cache so
+    # quotes, backslashes, pipes and newlines never corrupt cached fields.
+    ssid_json=$ssid
+    ssid_json=${ssid_json//\\/\\\\}
+    ssid_json=${ssid_json//\"/\\\"}
+    ssid_json=${ssid_json//$'\n'/\\n}
+    ssid_json=${ssid_json//$'\r'/\\r}
+    ssid_json=${ssid_json//$'\t'/\\t}
 
     if [[ -z "$ip_addr" ]]; then
         printf '{"text":"🔗 %s (No IP)","tooltip":"🔗 Network Interface Status:\\n•Device: %s\\n•Status: Connected (No IP)","class":"linked"}\n' "$iface" "$iface"
@@ -178,7 +220,7 @@ while true; do
                 break
             fi
         done < /proc/net/wireless
-        text="📶${ssid}(${signal}%)🔻${down_str}🔺${up_str}"
+        text="📶${ssid_json}(${signal}%)🔻${down_str}🔺${up_str}"
         net_icon="📶"
     else
         text="🌐${ip_addr}/${cidr}🔻${down_str}🔺${up_str}"
@@ -187,7 +229,7 @@ while true; do
 
     tooltip="${net_icon} Network Interface Status:\\n•Device: ${iface}"
     if [[ -d "/sys/class/net/$iface/wireless" ]]; then
-        tooltip+="\\n•Connection: ${ssid}"
+        tooltip+="\\n•Connection: ${ssid_json}"
         [[ -n "$bssid" ]] && tooltip+="\\n•Access Point: ${bssid}"
         [[ -n "$band" ]] && tooltip+="\\n•Band: ${band} (channel ${chan}, ${freq} MHz)"
         [[ -n "$level" ]] && tooltip+="\\n•Signal: ${level} dBm (${signal}%)"

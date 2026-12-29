@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-exec 9>/dev/shm/sway_brave_fs.lock
+state_dir="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+[[ -d "$state_dir" ]] || mkdir -p -- "$state_dir" || exit 1
+lock="$state_dir/sway_brave_fs-$UID.lock"
+exec 9>"$lock"
 flock -n 9 || exit 0
 
 swaymsg -m -t subscribe '["window"]' | jq --unbuffered -r '
