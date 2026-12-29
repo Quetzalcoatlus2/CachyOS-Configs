@@ -62,7 +62,7 @@ while :; do
         # Wi-Fi name, signal and band refresh every 5 s. One `iw link` call
         # (nl80211) replaces the nmcli scan-list query; nmcli stays as
         # fallback when iw is unavailable or yields no SSID.
-        if [ $((tick % 5)) -eq 0 ]; then
+        if [ "$iface" != "$prev_iface" ] || [ $((tick % 5)) -eq 0 ]; then
             ssid_raw=""
             sig=""
             band=""
@@ -71,58 +71,66 @@ while :; do
             apmac=""
             rxrate=""
             txrate=""
-            if command -v iw >/dev/null 2>&1; then
-                link=$(iw dev "$iface" link 2>/dev/null)
-                # shellcheck disable=SC2086 # intentional whitespace splitting of iw fields
-                while IFS= read -r line; do
-                    case $line in
-                        *"SSID: "*)
-                            [ -n "$ssid_raw" ] || ssid_raw=${line#*SSID: } ;;
-                        *"signal:"*)
-                            set -- ${line#*signal:}; sig=$1 ;;
-                        *"freq:"*)
-                            set -- ${line#*freq:}; freq=${1%%.*} ;;
-                        "Connected to "*)
-                            apmac=${line#Connected to }; apmac=${apmac%% *} ;;
-                        *"rx bitrate:"*)
-                            set -- ${line#*rx bitrate:}; rxrate="$1 $2" ;;
-                        *"tx bitrate:"*)
-                            set -- ${line#*tx bitrate:}; txrate="$1 $2" ;;
-                    esac
-                done <<EOF
+            if [ -d "/sys/class/net/$iface/wireless" ]; then
+                if command -v iw >/dev/null 2>&1; then
+                    link=$(iw dev "$iface" link 2>/dev/null)
+                    # shellcheck disable=SC2086 # intentional whitespace splitting of iw fields
+                    while IFS= read -r line; do
+                        case $line in
+                            *"SSID: "*)
+                                [ -n "$ssid_raw" ] || ssid_raw=${line#*SSID: } ;;
+                            *"signal:"*)
+                                set -- ${line#*signal:}; sig=$1 ;;
+                            *"freq:"*)
+                                set -- ${line#*freq:}; freq=${1%%.*} ;;
+                            "Connected to "*)
+                                apmac=${line#Connected to }; apmac=${apmac%% *} ;;
+                            *"rx bitrate:"*)
+                                set -- ${line#*rx bitrate:}; rxrate="$1 $2" ;;
+                            *"tx bitrate:"*)
+                                set -- ${line#*tx bitrate:}; txrate="$1 $2" ;;
+                        esac
+                    done <<EOF
 $link
 EOF
-                if [ -n "$sig" ]; then
-                    sig=${sig%%.*}
-                    sig=$(( (sig + 100) * 2 ))
-                    if [ "$sig" -lt 0 ]; then sig=0; elif [ "$sig" -gt 100 ]; then sig=100; fi
-                fi
-                info=$(iw dev "$iface" info 2>/dev/null)
-                # shellcheck disable=SC2086 # intentional whitespace splitting of iw fields
-                while IFS= read -r line; do
-                    case $line in
-                        *"channel "*)
-                            set -- ${line#*channel}; chan=$1; break ;;
-                    esac
-                done <<EOF
+                    if [ -n "$sig" ]; then
+                        sig=${sig%%.*}
+                        sig=$(( (sig + 100) * 2 ))
+                        if [ "$sig" -lt 0 ]; then sig=0; elif [ "$sig" -gt 100 ]; then sig=100; fi
+                    fi
+                    info=$(iw dev "$iface" info 2>/dev/null)
+                    # shellcheck disable=SC2086 # intentional whitespace splitting of iw fields
+                    while IFS= read -r line; do
+                        case $line in
+                            *"channel "*)
+                                set -- ${line#*channel}; chan=$1; break ;;
+                        esac
+                    done <<EOF
 $info
 EOF
-            fi
-            if [ -z "$ssid_raw" ]; then
-                wifi=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null)
-                while IFS=: read -r w_active w_ssid w_sig; do
-                    if [ "$w_active" = "yes" ]; then
-                        ssid_raw=$w_ssid
-                        sig=$w_sig
-                        break
-                    fi
-                done <<EOF
+                fi
+                if [ -z "$ssid_raw" ]; then
+                    wifi=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null)
+                    while IFS= read -r line; do
+                        case $line in
+                            yes:*)
+                                rest=${line#yes:}
+                                w_sig=${rest##*:}
+                                w_ssid=${rest%:*}
+                                # nmcli terse mode escapes ':' and '\'; undo that first.
+                                ssid_raw=$(printf '%s' "$w_ssid" | sed 's/\\:/:/g; s/\\\\/\\/g')
+                                sig=$w_sig
+                                break
+                                ;;
+                        esac
+                    done <<EOF
 $wifi
 EOF
-                freq=""
+                    freq=""
+                fi
             fi
-            # Escape quotes and backslashes instead of deleting them from the name.
-            ssid=$(printf '%s' "$ssid_raw" | sed 's/\\/\\\\/g; s/"/\\"/g')
+            # Escape JSON-significant characters instead of deleting them.
+            ssid=$(printf '%s' "$ssid_raw" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/\\t/g; s/\r/\\r/g')
             if [ -n "$freq" ]; then
                 if [ "$freq" -ge 5925 ]; then
                     band="6 GHz"

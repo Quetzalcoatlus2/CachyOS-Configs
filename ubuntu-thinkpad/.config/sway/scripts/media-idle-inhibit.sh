@@ -33,7 +33,9 @@ if [ "$have_pactl" -eq 0 ]; then
 fi
 
 if command -v flock >/dev/null 2>&1; then
-    lock="${XDG_RUNTIME_DIR:-/tmp}/sway-media-idle.lock"
+    lock_dir="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+    [ -d "$lock_dir" ] || mkdir -p -- "$lock_dir" || exit 1
+    lock="$lock_dir/sway-media-idle-$(id -u).lock"
     exec 9>"$lock"
     flock -n 9 || exit 0
 fi

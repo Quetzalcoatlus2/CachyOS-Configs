@@ -22,9 +22,13 @@ export WLR_RENDERER=gles2
 unset WLR_RENDERER_ALLOW_SOFTWARE
 
 mkdir -p "$state" || exit 1
+chmod 700 "$state" || exit 1
+: >>"$state/session.log" || exit 1
+chmod 600 "$state/session.log" || exit 1
 if [ -x /usr/bin/gdb ] && [ -r "$HOME/.config/sway/crash-capture.gdb" ]; then
-	# shellcheck disable=SC2174 # parent $state was created above without -m; only this dir gets 0700
+	# shellcheck disable=SC2174 # parent $state is already 0700; only crash-captures needs -m
 	mkdir -p -m 0700 "$state/crash-captures" || exit 1
+	chmod 700 "$state/crash-captures" || exit 1
 	# Keep only the newest 10 captures; every session adds one log file.
 	# Names embed timestamps, so glob (lexical) order is chronological.
 	(

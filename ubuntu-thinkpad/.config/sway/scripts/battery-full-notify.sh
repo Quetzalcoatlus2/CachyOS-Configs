@@ -6,7 +6,8 @@
 # laptop charging all the time and would otherwise nag all day.
 
 POWER_SUPPLY_DIR=${POWER_SUPPLY_DIR:-/sys/class/power_supply}
-RUNDIR=${XDG_RUNTIME_DIR:-/tmp}
+RUNDIR=${XDG_RUNTIME_DIR:-$HOME/.cache}
+[ -d "$RUNDIR" ] || mkdir -p -- "$RUNDIR" || exit 1
 STATE="$RUNDIR/battery-full-notified"
 
 # Single instance: sway exec runs again on every reload.
@@ -52,11 +53,9 @@ batteries_full() {
 
 while :; do
     if batteries_full; then
-        if [ ! -e "$STATE" ]; then
+        if [ ! -e "$STATE" ] && ! docked; then
             : > "$STATE"
-            if docked; then
-                :
-            elif [ "$battery_count" -gt 1 ]; then
+            if [ "$battery_count" -gt 1 ]; then
                 notify-send -a batsignal -t 15000 -i battery-full-charged \
                     "Batteries full" "All batteries are fully charged"
             else

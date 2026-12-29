@@ -10,7 +10,9 @@ case "${1:-}" in
 esac
 
 # Held key repeats can overlap; serialize them and drop the extra presses.
-lock="${XDG_RUNTIME_DIR:-/tmp}/sway-move-container-workspace.lock"
+lock_dir="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+[ -d "$lock_dir" ] || mkdir -p -- "$lock_dir"
+lock="$lock_dir/sway-move-container-workspace-$(id -u).lock"
 exec 9>"$lock"
 flock -n 9 || exit 0
 

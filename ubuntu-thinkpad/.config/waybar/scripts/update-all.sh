@@ -85,11 +85,12 @@ WORKDIR=$(mktemp -d "${TMPDIR:-/tmp}/ubuntu-update-all.XXXXXX") || exit 1
 
 # One workflow at a time (mirrors the CachyOS lock): a second click on the
 # widget while an update is running must not start a competing APT run.
-if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
-    LOCK_FILE="$XDG_RUNTIME_DIR/waybar-update-all-$(id -u).lock"
-else
-    LOCK_FILE="/tmp/waybar-update-all-$(id -u).lock"
+LOCK_DIR="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+if [[ ! -d $LOCK_DIR ]] && ! mkdir -p -- "$LOCK_DIR"; then
+    err "Cannot create lock directory: $LOCK_DIR"
+    exit 1
 fi
+LOCK_FILE="$LOCK_DIR/waybar-update-all-$(id -u).lock"
 if ! exec 9>"$LOCK_FILE"; then
     err "Cannot create workflow lock: $LOCK_FILE"
     exit 1

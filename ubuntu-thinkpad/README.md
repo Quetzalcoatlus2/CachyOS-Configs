@@ -440,6 +440,43 @@ direction.
   fallback when the guard is active, while an inactive guard already falls
   back to software GPU. Only the two README files changed; no CachyOS or
   live Ubuntu state was changed and no deployment is needed.
+- `2026-12-29` (audit fixes): hardened per-user runtime paths and network
+  metadata handling. Fullscreen border helpers, `focus-window.sh` (OSD ID file),
+  the media-idle/move-workspace locks and both `update-all.sh` workflows now
+  use `${XDG_RUNTIME_DIR:-$HOME/.cache}` with UID-suffixed lock/state names
+  instead of fixed `/dev/shm` or shared `/tmp` names, preventing cross-user
+  collisions and symlink truncation, and create the fallback directory when
+  missing; `network-traffic.sh` moves its state/meta files under
+  `$XDG_RUNTIME_DIR` with a `~/.cache` fallback, stores Wi-Fi metadata as
+  NUL-delimited fields (SSIDs with `|`, quotes, backslashes or newlines no
+  longer corrupt the cache), shows the real SSID from `iw link` (nmcli active
+  SSID fallback with `\:`/`\\` unescaping) instead of the NetworkManager
+  profile name, JSON-escapes control characters and sets `umask 077`; Ubuntu
+  `netspeed.sh` no longer queries Wi-Fi tools on wired interfaces, refreshes
+  cached Wi-Fi metadata immediately on an interface switch, JSON-escapes
+  tabs/CRs and unescapes nmcli SSIDs correctly; `battery-full-notify.sh` no
+  longer marks a docked full battery as notified (so undocking at 100% still
+  notifies) and falls back to `~/.cache` instead of shared `/tmp`;
+  `sway-displaylink` creates its state directory `0700` and `session.log`
+  `0600` (also tightening existing loose modes). CachyOS live copies deployed
+  and Waybar restarted; shellcheck, pyflakes and both unit suites (16 + 20)
+  pass. Also collected the current live qBittorrent window layout. Ubuntu
+  action: the deploy PENDING below; Sway helpers and `sway-displaylink` take
+  effect on the next session/login.
+- PENDING(ubuntu): **deploy the 2026-12-29 script fixes** — from the repository
+  root install the changed user files:
+  `install -m 0755 ubuntu-thinkpad/.local/bin/sway-displaylink "$HOME/.local/bin/sway-displaylink"`,
+  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/netspeed.sh "$HOME/.config/waybar/scripts/netspeed.sh"`,
+  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/sway-browser-fullscreen.sh "$HOME/.config/waybar/scripts/sway-browser-fullscreen.sh"`,
+  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/update-all.sh "$HOME/.config/waybar/scripts/update-all.sh"`,
+  `install -m 0755 ubuntu-thinkpad/.config/sway/scripts/battery-full-notify.sh "$HOME/.config/sway/scripts/battery-full-notify.sh"`,
+  `install -m 0755 ubuntu-thinkpad/.config/sway/scripts/focus-window.sh "$HOME/.config/sway/scripts/focus-window.sh"`,
+  `install -m 0755 ubuntu-thinkpad/.config/sway/scripts/media-idle-inhibit.sh "$HOME/.config/sway/scripts/media-idle-inhibit.sh"` and
+  `install -m 0755 ubuntu-thinkpad/.config/sway/scripts/move-container-workspace.sh "$HOME/.config/sway/scripts/move-container-workspace.sh"`.
+  Restart Waybar (SIGUSR2) and start a new Sway session (or restart the Sway
+  helpers) for the new lock paths; the next login applies `sway-displaylink`.
+  Verify `stat -c '%a %n' "$HOME/.local/state/sway-displaylink-debug" "$HOME/.local/state/sway-displaylink-debug/session.log"`
+  prints `700` and `600`. Added 2026-12-29.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes

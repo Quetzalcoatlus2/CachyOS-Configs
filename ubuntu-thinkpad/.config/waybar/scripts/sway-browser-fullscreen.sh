@@ -2,7 +2,10 @@
 # Sway can leave a thin strip around a browser that enters fullscreen before its
 # geometry settles. Toggling the border twice after the event forces a redraw.
 # Applies to Brave (CachyOS) and Edge (Ubuntu); WebKit/Chromium PWAs included.
-exec 9>/dev/shm/sway_browser_fs.lock
+state_dir="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+[[ -d "$state_dir" ]] || mkdir -p -- "$state_dir" || exit 1
+lock="$state_dir/sway_browser_fs-$UID.lock"
+exec 9>"$lock"
 flock -n 9 || exit 0
 
 swaymsg -m -t subscribe '["window"]' | jq --unbuffered -r '
