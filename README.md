@@ -672,3 +672,56 @@ verified live: token delivery end-to-end via a synthetic `gdbus emit`, idle
 freeze, a silent `pw-play` stream toggling the inhibitor on and off, and the
 `dbus-monitor → grep → FIFO` fd topology. The Ubuntu copy is byte-identical
 and its deployment remains in the PENDING bullet.
+
+System memory audit 2026-12-29: the Ryzen desktop has only 7.55 GiB RAM and
+the pressure is real: 6.9 GiB used, 0.66 GiB available, zram (12 GiB, zstd,
+explicitly sized in `/etc/systemd/zram-generator.conf`) already holding
+2.5 GiB of swapped pages compressed into ~1.0 GiB (2.4x), kswapd reclaiming
+~2,500 pages/10 s, and memory PSI showing intermittent ~1% stalls with zero
+direct reclaim — squeezed but stable. PSS breakdown: Brave 3.66 GiB across
+24 processes (about 550 MiB of that in five extension processes; Dark Reader
+is redundant with the already-enabled built-in WebContentsForceDark and is a
+removal candidate), the OpenChamber/OpenCode agent tooling 0.84 GiB, kernel
+(slab + page tables) ~0.5 GiB; Waybar (20 MiB), PipeWire (17 MiB) and
+qBittorrent (11 MiB, still paused) are healthy. The dominant single item is
+one Brave renderer — ~2.9-3.1 GiB oscillating with bursty GC (not a
+monotonic leak), 27 threads, constant 13% CPU, ~700 MiB already in zram —
+which is 38% of physical RAM for one tab; it is one of the browser-start
+renderers (client-id 21; Brave was launched on the GitLab issue-14469 URL).
+The user closed it after identifying it in Brave's own Task Manager
+(Shift+Esc with the "Process ID" column). Within minutes the effect showed:
+available memory 0.66 → 2.7 GiB, memory PSI ~1.2% → 0.00, zram data
+2.7 → 1.4 GiB, and the largest remaining Brave renderer fell from 2.9 GiB to
+0.76 GiB. In-browser follow-ups still open for the user: enable Memory
+Saver in `brave://settings/performance`, remove Dark Reader (redundant with
+the already-enabled built-in WebContentsForceDark), audit the remaining
+extensions.
+
+Two system gaps were closed by the user's deploy (one sudo block):
+`systemd-oomd` was installed but disabled — nothing protected against a
+hard kernel OOM under the original pressure — and is now enabled and active
+(`systemctl enable --now systemd-oomd.service`; `oomctl` shows the 90%
+swap / 60% pressure defaults). THP moved from `always` to `madvise` via the
+new repo file `system/etc/tmpfiles.d/99-memory-tuning.conf`, installed with
+`sudo install -D -o root -g root -m 644 system/etc/tmpfiles.d/99-memory-tuning.conf /etc/tmpfiles.d/99-memory-tuning.conf`,
+applied immediately with `sudo systemd-tmpfiles --create
+/etc/tmpfiles.d/99-memory-tuning.conf` and re-applied at boot by
+systemd-tmpfiles-setup.service. The file was committed only after the
+deploy so `sync.sh check` stayed green. Verified live: `ksm/run` prints 1,
+`transparent_hugepage/enabled` shows `[madvise]`, `systemd-oomd` is active.
+
+KSM correction (same day): enabling KSM turned out to be inert for this
+workload. Mainline KSM only scans memory that applications explicitly
+mark `madvise(MADV_MERGEABLE)`, and no process on this host has a single
+mergeable VMA (no `mg` VmFlags in any `/proc/*/smaps`; `full_scans` stays 0
+and ksmd idles at 0% CPU) — Chromium and Electron never opt in, so the
+"dedup across the 24 Brave processes" expectation does not apply. The KSM
+lines are kept anyway: while no mergeable region exists ksmd sleeps with
+zero wakeups, and the setting applies to opt-in workloads such as
+QEMU/KVM guest RAM if those ever run here. KSM savings, if ever non-zero,
+are read with
+`awk '{printf "%.0f MB\n", $1*4/1024}' /sys/kernel/mm/ksm/pages_sharing`.
+Undo for the whole tuning: `echo 0 | sudo tee /sys/kernel/mm/ksm/run`,
+`echo always | sudo tee /sys/kernel/mm/transparent_hugepage/enabled`,
+`sudo rm /etc/tmpfiles.d/99-memory-tuning.conf`,
+`sudo systemctl disable --now systemd-oomd.service`.
