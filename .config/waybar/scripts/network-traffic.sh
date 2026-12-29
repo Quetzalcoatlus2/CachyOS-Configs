@@ -24,9 +24,31 @@ format_rate() {
     fi
 }
 
+# Escape a string for a JSON value without a sed/printf pipeline (the SSID is
+# only escaped when metadata refreshes, not every second).
+json_escape() {
+    local value=$2
+    value=${value//\\/\\\\}
+    value=${value//\"/\\\"}
+    value=${value//$'\n'/\\n}
+    value=${value//$'\r'/\\r}
+    value=${value//$'\t'/\\t}
+    printf -v "$1" '%s' "$value"
+}
+
+# Sleep one second using bash's read timeout on an empty self-pipe instead of
+# forking coreutils sleep 60 times a minute. This is a full second of read
+# inactivity with no child process and no busy loop.
+exec 3<> <(:)
+pause_second() {
+    read -r -t 1 -u 3 _ || true
+}
+
 # Continuous emitter (like calendar-belgium.py and netspeed.sh): Waybar
 # reads one JSON line per update. Re-running the whole script every second
 # would respawn bash plus coreutils 60 times a minute for the same result.
+ssid_raw_cache=
+ssid_json_cache=
 parent=$PPID
 while true; do
     # Exit when the Waybar that started us is gone, so reloads do not
@@ -65,8 +87,8 @@ while true; do
 
     if [[ -z "$iface" ]]; then
         printf '{"text":"🚫 Disconnected","tooltip":"🚫 Network Interface Status:\\n•Status: Disconnected","class":"disconnected"}\n'
-        sleep 1
-    continue
+        pause_second
+        continue
     fi
 
     read -r up_str _ < /proc/uptime
@@ -120,6 +142,10 @@ while true; do
         if [[ -d "/sys/class/net/$iface/wireless" ]]; then
             link_info=$(iw dev "$iface" link 2>/dev/null)
             link_ssid=""
+            link_freq=""
+            if [[ "$link_info" =~ freq:[[:space:]]+([0-9]+) ]]; then
+                link_freq="${BASH_REMATCH[1]}"
+            fi
             while IFS= read -r line; do
                 case "$line" in
                     *"SSID: "*)
@@ -135,17 +161,32 @@ while true; do
                         yes:*)
                             link_ssid=${line#yes:}
                             # nmcli terse mode escapes ':' and '\'; undo that first.
-                            link_ssid=$(printf '%s' "$link_ssid" | sed 's/\\:/:/g; s/\\\\/\\/g')
+                            link_ssid=${link_ssid//\\:/:}
+                            link_ssid=${link_ssid//\\\\/\\}
                             break
                             ;;
                     esac
                 done <<< "$nm_wifi"
             fi
             [[ -n "$link_ssid" ]] && ssid="$link_ssid"
-            wifi_info=$(iw dev "$iface" info 2>/dev/null)
-            if [[ "$wifi_info" =~ channel[[:space:]]+([0-9]+)[[:space:]]+\(([0-9]+)[[:space:]]*MHz ]]; then
-                chan="${BASH_REMATCH[1]}"
-                freq="${BASH_REMATCH[2]}"
+            if [[ -n "$link_freq" ]]; then
+                freq="$link_freq"
+                if (( freq == 2484 )); then
+                    chan=14
+                elif (( freq >= 2412 && freq <= 2472 )); then
+                    chan=$(( (freq - 2407) / 5 ))
+                elif (( freq >= 5000 && freq <= 5895 )); then
+                    chan=$(( (freq - 5000) / 5 ))
+                elif (( freq >= 5955 && freq <= 7115 )); then
+                    chan=$(( (freq - 5950) / 5 ))
+                fi
+            fi
+            if [[ -z "$chan" ]]; then
+                wifi_info=$(iw dev "$iface" info 2>/dev/null)
+                if [[ "$wifi_info" =~ channel[[:space:]]+([0-9]+)[[:space:]]+\(([0-9]+)[[:space:]]*MHz ]]; then
+                    chan="${BASH_REMATCH[1]}"
+                    freq="${BASH_REMATCH[2]}"
+                fi
             fi
             if [[ -n "$freq" ]]; then
                 if (( freq >= 5925 )); then
@@ -163,22 +204,22 @@ while true; do
                 bssid="${BASH_REMATCH[1]}"
             fi
         fi
+        # Keep the raw value in the metadata cache so quotes, backslashes,
+        # pipes and newlines never corrupt cached fields; escape only for JSON.
         printf "%s\0" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" "$chan" "$freq" "$band" "$rate" "$bssid" > "$META_FILE"
     fi
 
-    # Escape the raw SSID for JSON. Keep the raw value for the metadata cache so
-    # quotes, backslashes, pipes and newlines never corrupt cached fields.
-    ssid_json=$ssid
-    ssid_json=${ssid_json//\\/\\\\}
-    ssid_json=${ssid_json//\"/\\\"}
-    ssid_json=${ssid_json//$'\n'/\\n}
-    ssid_json=${ssid_json//$'\r'/\\r}
-    ssid_json=${ssid_json//$'\t'/\\t}
+    # Escape once when the SSID changes, not once per second.
+    if [[ "$ssid" != "$ssid_raw_cache" ]]; then
+        json_escape ssid_json_cache "$ssid"
+        ssid_raw_cache="$ssid"
+    fi
+    ssid_json="$ssid_json_cache"
 
     if [[ -z "$ip_addr" ]]; then
         printf '{"text":"🔗 %s (No IP)","tooltip":"🔗 Network Interface Status:\\n•Device: %s\\n•Status: Connected (No IP)","class":"linked"}\n' "$iface" "$iface"
-        sleep 1
-    continue
+        pause_second
+        continue
     fi
 
     read -r rx_bytes < "/sys/class/net/$iface/statistics/rx_bytes"
@@ -235,7 +276,8 @@ while true; do
         [[ -n "$level" ]] && tooltip+="\\n•Signal: ${level} dBm (${signal}%)"
         [[ -n "$rate" ]] && tooltip+="\\n•Link Rate: ${rate}"
     else
-        speed=$(cat "/sys/class/net/$iface/speed" 2>/dev/null || true)
+        speed=""
+        [[ -r "/sys/class/net/$iface/speed" ]] && read -r speed < "/sys/class/net/$iface/speed"
         if [[ "$speed" =~ ^[0-9]+$ ]] && (( speed > 0 )); then
             tooltip+="\\n•Link Speed: ${speed} Mbit/s"
         fi
@@ -245,5 +287,5 @@ while true; do
     tooltip="${tooltip}\\n•Download: ${down_str}\\n•Upload: ${up_str}"
 
     printf '{"text":"%s","tooltip":"%s","class":"network-traffic"}\n' "$text" "$tooltip"
-    sleep 1
+    pause_second
 done
