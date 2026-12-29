@@ -463,8 +463,10 @@ direction.
   `~/.local/state/cachyos-config-backups/20261229-162049-5KrqvuCL`, Waybar
   reloaded, and the media-idle helper restarted: one `dbus-monitor` plus one
   `pactl subscribe` child, lock held, and the idle inhibitor held while Brave
-  was Playing. Ubuntu action: the PENDING bullet below (same two script paths,
-  plus restart the media-idle helper).
+  was Playing. Notification and audio-output fallback loops now also use bash
+  self-pipe waits rather than spawning `sleep` every 5 seconds if their watcher
+  exits. Ubuntu action: the PENDING bullet below (same script paths, plus
+  restart the media-idle helper).
 - `2026-12-29` (audit fixes): hardened per-user runtime paths and network
   metadata handling. Fullscreen border helpers, `focus-window.sh` (OSD ID file),
   the media-idle/move-workspace locks and both `update-all.sh` workflows now

@@ -640,5 +640,7 @@ CachyOS live copies were deployed with backup
 `~/.local/state/cachyos-config-backups/20261229-162049-5KrqvuCL`; Waybar was
 reloaded, `media-idle-inhibit.sh` restarted (one `dbus-monitor` plus one
 `pactl subscribe` child, inhibitor held while Brave was Playing, lock held),
-and live JSON output verified. Ubuntu deployment remains in the PENDING bullet
-in `ubuntu-thinkpad/README.md`.
+and live JSON output verified. The notification and audio-output fallback
+loops were also changed to use bash self-pipe waits instead of spawning a
+`sleep` child every 5 seconds when their D-Bus/PipeWire watcher exits. Ubuntu
+deployment remains in the PENDING bullet in `ubuntu-thinkpad/README.md`.

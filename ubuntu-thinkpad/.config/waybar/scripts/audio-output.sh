@@ -116,9 +116,10 @@ if command -v pactl >/dev/null 2>&1; then
   sub_pid=""
 fi
 
+# Bash self-pipe wait avoids spawning sleep for every fallback refresh.
+exec 7<> <(:)
 while true; do
-  sleep 5 &
-  wait $! || true
+  IFS= read -r -t 5 -u 7 _ || true
   check_parent || exit 0
   refresh
 done
