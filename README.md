@@ -142,16 +142,24 @@ The long-running helpers are sized for a full session, not a benchmark:
   one core.
 - `media-idle-inhibit.sh` is event-driven: `dbus-monitor` watches MPRIS
   Player property changes and player name-owner changes, while
-  `pactl subscribe` watches sinks, sink-inputs, cards and server state. Both
-  feed one per-user FIFO; bursts are coalesced into a single refresh, with a
-  60-second safety refresh and a 5-second polling fallback if a watcher is
-  missing or dies. Each external call remains under a 3-second `timeout`, so a
-  stalled D-Bus/PipeWire cannot wedge the loop. One `playerctl` call returns
-  every player's status, and a Playing player returns before PipeWire is
-  queried. The sink check and the MPRIS exclusion are unchanged. Isolated
-  20-second runs measured 0.76% → 0.38% of one core including one startup
-  refresh and cleanup (0.00% steady state after startup, instead of refreshing
-  every 5 seconds).
+  `pactl subscribe` watches sinks, sink-inputs, cards and server state. The
+  D-Bus stream is compressed first to one `member=...` token per matching
+  signal (`grep --line-buffered -oE`), because bash reads a FIFO one byte per
+  syscall and a chatty player otherwise dominates the helper's cost:
+  Chromium emits bursts of MPRIS property changes, playerctld re-emits every
+  one, and `dbus-monitor` prints a ~300-660 byte multi-line block per signal.
+  Both watchers feed one per-user FIFO; bursts are coalesced into a single
+  refresh, with a 60-second safety refresh and a 5-second polling fallback if
+  a watcher is missing or dies. Each external call remains under a 3-second
+  `timeout`, so a stalled D-Bus/PipeWire cannot wedge the loop. One
+  `playerctl` call returns every player's status, and a Playing player
+  returns before PipeWire is queried. The sink check and the MPRIS exclusion
+  are unchanged. Idle cost is 0.00% (verified frozen with playback paused);
+  during a live playback session the first event-driven revision averaged
+  ~1.7% of one core (2.17 MB of event text over 40 minutes), and the
+  compressed stream cuts that roughly tenfold: a measured burst of 100
+  signals cost ~1.1 ms of CPU per event including the coalesced refreshes
+  (~2,700 one-byte token reads instead of ~66,000).
 - `custom/network` is also a continuous emitter (no `interval`): one bash
   process prints a JSON line per second and exits when Waybar goes away,
   instead of respawning the script 60 times a minute. It waits with a bash
@@ -644,3 +652,23 @@ and live JSON output verified. The notification and audio-output fallback
 loops were also changed to use bash self-pipe waits instead of spawning a
 `sleep` child every 5 seconds when their D-Bus/PipeWire watcher exits. Ubuntu
 deployment remains in the PENDING bullet in `ubuntu-thinkpad/README.md`.
+
+Performance follow-up 2026-12-29 (third): a review of the live event-driven
+`media-idle-inhibit.sh` during an active Brave session found the helper
+averaging ~1.7% of one core (4.25 s user + 36.7 s system over 40 minutes,
+2.32M read syscalls): bash's `read` consumes a FIFO one byte per syscall,
+`dbus-monitor` had written 2.17 MB of multi-line signal blocks (Chromium
+emits bursts of MPRIS property changes, and playerctld re-emits each one).
+The watcher now pipes through
+`grep --line-buffered -oE 'member=(PropertiesChanged|NameOwnerChanged)'`,
+so the parent reads one ~27-byte token per event, and cleanup sweeps the
+whole watcher pipeline (`pkill -TERM -P $$`) since `$!` only names the grep
+end. Idle cost stays 0.00% (verified frozen while paused); a measured burst
+of 100 synthetic MPRIS signals cost ~1.1 ms CPU per event including the
+coalesced refreshes (~2,700 token bytes read instead of ~66,000), so the
+active-session average drops roughly tenfold to ~0.2%. Live re-deployed with
+backup `~/.local/state/cachyos-config-backups/20261229-171113-DziE0J8Z`;
+verified live: token delivery end-to-end via a synthetic `gdbus emit`, idle
+freeze, a silent `pw-play` stream toggling the inhibitor on and off, and the
+`dbus-monitor → grep → FIFO` fd topology. The Ubuntu copy is byte-identical
+and its deployment remains in the PENDING bullet.

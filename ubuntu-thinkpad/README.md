@@ -467,6 +467,20 @@ direction.
   self-pipe waits rather than spawning `sleep` every 5 seconds if their watcher
   exits. Ubuntu action: the PENDING bullet below (same script paths, plus
   restart the media-idle helper).
+- `2026-12-29` (performance follow-up): the live review of the event-driven
+  `media-idle-inhibit.sh` found it averaging ~1.7% of one core during an
+  active Brave session on CachyOS (2.32M read syscalls, 2.17 MB of
+  `dbus-monitor` output consumed one byte per syscall; Chromium emits bursts
+  of MPRIS property changes and playerctld re-emits each one). The D-Bus
+  watcher now pipes through
+  `grep --line-buffered -oE 'member=(PropertiesChanged|NameOwnerChanged)'`
+  so the parent reads one ~27-byte token per event, the event filter matches
+  the member tokens, and cleanup sweeps the whole watcher pipeline
+  (`pkill -TERM -P $$`) because `$!` only names the grep end. Measured:
+  idle stays 0.00% (frozen while paused), and a 100-signal burst costs
+  ~1.1 ms CPU per event including coalesced refreshes (~2,700 token bytes
+  instead of ~66,000), cutting the active-session average roughly tenfold.
+  The Ubuntu copy stays byte-identical; the PENDING bullet below covers it.
 - `2026-12-29` (audit fixes): hardened per-user runtime paths and network
   metadata handling. Fullscreen border helpers, `focus-window.sh` (OSD ID file),
   the media-idle/move-workspace locks and both `update-all.sh` workflows now
@@ -509,10 +523,13 @@ direction.
   media-idle helper separately because Sway `exec` does not rerun on reload:
   `pkill -f '[m]edia-idle-inhibit\.sh' || true; sleep 0.5; swaymsg exec "$HOME/.config/sway/scripts/media-idle-inhibit.sh"`.
   Verify `pgrep -af 'media-idle-inhibit\.sh'` shows one helper with one
-  `dbus-monitor` and one `pactl subscribe` child, `systemd-inhibit --list`
+  `dbus-monitor`, one `grep --line-buffered -oE member=(PropertiesChanged|NameOwnerChanged)`
+  filter and one `pactl subscribe` child (the grep consumes
+  `dbus-monitor`'s pipe and writes the event FIFO), `systemd-inhibit --list`
   shows `sway-media-idle` while playback is active and clears it when stopped,
   and `timeout 2 "$HOME/.config/waybar/scripts/netspeed.sh" | head -n 1 | python3 -m json.tool >/dev/null`
-  exits 0 (valid JSON). Added 2026-12-29.
+  exits 0 (valid JSON). Added 2026-12-29; updated for the grep filter the same
+  day.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes

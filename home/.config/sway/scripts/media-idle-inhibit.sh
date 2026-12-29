@@ -11,8 +11,9 @@
 #
 # Detection is event-driven: dbus-monitor follows MPRIS playback/name-owner
 # changes and pactl subscribe follows PipeWire/PulseAudio sink and stream
-# state. A 60-second safety refresh covers missed events, with a 5-second
-# polling fallback if a watcher is unavailable or dies.
+# state. The D-Bus stream is compressed to one token per signal (bash reads a
+# FIFO one byte per syscall). A 60-second safety refresh covers missed
+# events, with a 5-second polling fallback if a watcher is unavailable or dies.
 
 set -u
 
@@ -67,6 +68,10 @@ cleanup() {
         kill "$p" 2>/dev/null || true
         wait "$p" 2>/dev/null || true
     done
+    # dbus_pid is only the consumer end of the dbus-monitor pipeline; sweep
+    # the remaining direct children (the monitor side) so nothing outlives a
+    # restart or session teardown.
+    command -v pkill >/dev/null 2>&1 && pkill -TERM -P $$ 2>/dev/null
     exec 3>&- 2>/dev/null || true
     [ -n "$event_dir" ] && rm -rf -- "$event_dir"
 }
@@ -197,10 +202,25 @@ if ! exec 3<>"$event_fifo"; then
 fi
 
 if [ "$have_playerctl" -eq 1 ] && command -v dbus-monitor >/dev/null 2>&1; then
-    dbus-monitor --session \
-        "type='signal',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',path='/org/mpris/MediaPlayer2',arg0='org.mpris.MediaPlayer2.Player'" \
-        "type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0namespace='org.mpris.MediaPlayer2'" \
-        >"$event_fifo" 2>/dev/null 3>&- 9>&- &
+    dbus_rules=(
+        "type='signal',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',path='/org/mpris/MediaPlayer2',arg0='org.mpris.MediaPlayer2.Player'"
+        "type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0namespace='org.mpris.MediaPlayer2'"
+    )
+    # dbus-monitor prints a multi-line block (~150-300 bytes) per signal, and
+    # bash reads the FIFO one byte per syscall; a chatty player (Chromium
+    # emits bursts of MPRIS property changes and playerctld re-emits each
+    # one) then cost this helper ~2% of a core during playback. Compress the
+    # stream to one token per matching signal; the loop below matches on the
+    # member names, so nothing is lost. dbus_pid is the consumer end of the
+    # pipeline, which exits when dbus-monitor does.
+    if command -v grep >/dev/null 2>&1; then
+        dbus-monitor --session "${dbus_rules[@]}" 2>/dev/null 3>&- 9>&- \
+            | grep --line-buffered -oE 'member=(PropertiesChanged|NameOwnerChanged)' \
+            >"$event_fifo" 2>/dev/null 3>&- 9>&- &
+    else
+        dbus-monitor --session "${dbus_rules[@]}" \
+            >"$event_fifo" 2>/dev/null 3>&- 9>&- &
+    fi
     dbus_pid=$!
 fi
 if [ "$have_pactl" -eq 1 ]; then
@@ -230,7 +250,7 @@ fi
 while :; do
     if IFS= read -r -t "$safety_interval" -u 3 event; then
         case "$event" in
-            *"path=/org/mpris/MediaPlayer2"*|*"member=NameOwnerChanged"*|*" on sink #"*|*" on sink-input #"*|*" on server"*|*" on card #"*)
+            *"path=/org/mpris/MediaPlayer2"*|*"member=PropertiesChanged"*|*"member=NameOwnerChanged"*|*" on sink #"*|*" on sink-input #"*|*" on server"*|*" on card #"*)
                 # Coalesce a burst (for example one signal plus its argument
                 # lines, or sink-input new/change/sink events) into one check.
                 while IFS= read -r -t 0.05 -u 3 _; do
