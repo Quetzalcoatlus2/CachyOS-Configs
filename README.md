@@ -140,22 +140,35 @@ The long-running helpers are sized for a full session, not a benchmark:
   is ignored so it cannot retrigger itself. This replaces a 5-second exec
   poll costing ~31 ms per run (15.8 ms `makoctl` + 14.1 ms `jq`) ≈ 0.6% of
   one core.
-- `media-idle-inhibit.sh` polls every 5 seconds (each external call under a
-  3-second `timeout`, so a stalled D-Bus/PipeWire cannot wedge the loop). One
-  `playerctl` call returns every player's status, and a Playing player returns
-  before PipeWire is queried. The sink check and the MPRIS exclusion are
-  unchanged.
+- `media-idle-inhibit.sh` is event-driven: `dbus-monitor` watches MPRIS
+  Player property changes and player name-owner changes, while
+  `pactl subscribe` watches sinks, sink-inputs, cards and server state. Both
+  feed one per-user FIFO; bursts are coalesced into a single refresh, with a
+  60-second safety refresh and a 5-second polling fallback if a watcher is
+  missing or dies. Each external call remains under a 3-second `timeout`, so a
+  stalled D-Bus/PipeWire cannot wedge the loop. One `playerctl` call returns
+  every player's status, and a Playing player returns before PipeWire is
+  queried. The sink check and the MPRIS exclusion are unchanged. Isolated
+  20-second runs measured 0.76% → 0.38% of one core including one startup
+  refresh and cleanup (0.00% steady state after startup, instead of refreshing
+  every 5 seconds).
 - `custom/network` is also a continuous emitter (no `interval`): one bash
   process prints a JSON line per second and exits when Waybar goes away,
-  instead of respawning the script 60 times a minute. Its rate formatter uses
-  `printf -v` to avoid two command-substitution forks per second, and its
-  refresh-only `iw` metadata parsing is pure Bash rather than two `awk` calls;
-  isolated CPU fell from 0.52% to 0.37% of one core over 60 seconds. CPU/memory/
-  temperature poll at 2 seconds, disk at 30, battery at 10, and the update
-  check at 1 hour. The ThinkPad `custom/netspeed` helper likewise loops itself
-  at 1 second and reads the default route from `/proc/net/route` and parses
-  `iw` output in pure shell, avoiding per-second forks (measured 0.72 s →
-  0.20 s CPU per 10 s on the CachyOS host). The ThinkPad now uses Waybar's
+  instead of respawning the script 60 times a minute. It waits with a bash
+  self-pipe `read -t` instead of forking `sleep` every second; its rate
+  formatter uses `printf -v` to avoid two command-substitution forks per
+  second. Refresh-only metadata parsing is pure Bash, derives the Wi-Fi channel
+  from `iw link`'s frequency (falling back to `iw dev ... info` only when
+  needed), reads wired link speed without `cat`, and caches the JSON-escaped
+  SSID until it changes. Isolated 20-second runs fell from 0.65% to 0.33% of
+  one core including startup and exit. CPU/memory/temperature poll at 2
+  seconds, disk at 30, battery at 10, and the update check at 1 hour. The
+  ThinkPad `custom/netspeed` helper is now a bash continuous emitter at 1
+  second with the same self-pipe wait, `printf -v` human formatter, pure-Bash
+  default-route/`iw` parsing, cached `iw` lookup and channel derivation from
+  `iw link` frequency (with `iw info` fallback only when needed). Isolated
+  20-second runs on CachyOS fell from 1.78% (old `/bin/sh` version) to 0.34%
+  of one core including startup and exit. The ThinkPad now uses Waybar's
   built-in `memory`/`disk` modules like CachyOS instead of the old `memory.sh`/
   `disk.sh` scripts, removing the 2-second `sh`+`awk` spawn and the 30-second
   `df` pair.
@@ -163,7 +176,8 @@ The long-running helpers are sized for a full session, not a benchmark:
 On the Ryzen host these changes, together with the event-driven notifications
 module and static warning colors below, brought the Waybar process tree from
 about 20% to about 1.1% of one CPU core in a 20-second idle sample, while
-`media-idle-inhibit.sh` measures about 0.05% with a player active. The bar's
+`media-idle-inhibit.sh` now wakes only on playback/stream events (0.00%
+steady-state CPU in a 20-second sample after its startup refresh). The bar's
 own redraw remains the largest part; the seconds clock is deliberate. Restart
 Waybar (Super+Shift+W) after changing the calendar script, because a Sway
 config reload does not restart it.
@@ -216,8 +230,10 @@ together were only ~95 MB PSS (Waybar 45 MB, calendar 12 MB, autotiling 6 MB,
 mako 2 MB, media daemon and watchers ~1 MB). Continuous emitters replaced the
 repeated audio-output and network-traffic process spawns; subsequent audio and
 notification emitters each measured 0.00% idle CPU. The notification poll was
-replaced by D-Bus events on 2026-12-20; `media-idle-inhibit.sh` remains a
-5-second poll with external calls bounded by `timeout`. The calendar stays a
+replaced by D-Bus events on 2026-12-20 and the media-idle poll by
+D-Bus/PipeWire events on 2026-12-29; `media-idle-inhibit.sh` refreshes only on
+playback/stream changes with a 60-second safety refresh and 5-second fallback,
+and external calls remain bounded by `timeout`. The calendar stays a
 single continuous process (~14 MB RSS); `python3 -S`/arena tuning measured
 under 0.2 MB and was not applied. The `backup` branch holds
 automated snapshots of selected live configs (last snapshot 2026-12-08) and
@@ -602,3 +618,27 @@ affected models, Lenovo package details, and IT escalation PENDING commands
 are recorded in `ubuntu-thinkpad/README.md`. No CachyOS files were changed by
 this research; the Ubuntu `i915-rc6-hold.service` guard remains a temporary
 workaround.
+
+Performance pass 2026-12-29 (second): replaced the remaining periodic helper
+polls/forks. Shared `media-idle-inhibit.sh` is now event-driven via
+`dbus-monitor` (MPRIS Player properties plus `NameOwnerChanged`) and
+`pactl subscribe`, with a per-user FIFO, 0.05-second burst coalescing, 60-second
+safety refresh, 5-second fallback if a watcher is missing/dies, `timeout 3` on
+external queries, and HUP/TERM cleanup; the Ubuntu copy is byte-identical.
+`network-traffic.sh` now sleeps through a bash self-pipe (`read -t`) instead
+of forking `sleep` every second, escapes the SSID only when it changes, reads
+wired speed without `cat`, and derives the Wi-Fi channel from `iw link`'s
+frequency (only falling back to `iw dev ... info` when absent). Ubuntu
+`netspeed.sh` was converted to bash with `printf -v` formatting, pure-Bash
+metadata parsing and nmcli unescaping, cached `iw` lookup, self-pipe wait, and
+channel derivation with the same fallback. Isolated 20-second runs measured
+`network-traffic.sh` 0.65% → 0.33% of one core, `netspeed.sh` 1.78% → 0.34%,
+and `media-idle-inhibit.sh` 0.76% → 0.38% including one startup refresh
+(0.00% steady state). Mock event tests, network fixture tests, ShellCheck,
+pyflakes, both Python suites (16 + 20), and output/JSON parity checks passed.
+CachyOS live copies were deployed with backup
+`~/.local/state/cachyos-config-backups/20261229-162049-5KrqvuCL`; Waybar was
+reloaded, `media-idle-inhibit.sh` restarted (one `dbus-monitor` plus one
+`pactl subscribe` child, inhibitor held while Brave was Playing, lock held),
+and live JSON output verified. Ubuntu deployment remains in the PENDING bullet
+in `ubuntu-thinkpad/README.md`.

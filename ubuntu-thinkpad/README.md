@@ -440,6 +440,31 @@ direction.
   fallback when the guard is active, while an inactive guard already falls
   back to software GPU. Only the two README files changed; no CachyOS or
   live Ubuntu state was changed and no deployment is needed.
+- `2026-12-29` (performance pass): replaced the remaining periodic helper
+  polls and per-second forks. Shared `media-idle-inhibit.sh` is now
+  event-driven via `dbus-monitor` (MPRIS Player property changes and
+  `NameOwnerChanged`) plus `pactl subscribe`, with one per-user FIFO, 0.05 s
+  burst coalescing, a 60-second safety refresh, a 5-second polling fallback if
+  a watcher is missing or dies, `timeout 3` on external queries, and
+  INT/TERM/HUP cleanup; the Ubuntu copy is byte-identical. `network-traffic.sh`
+  waits through a bash self-pipe instead of forking `sleep` every second,
+  caches the escaped SSID until it changes, reads wired link speed without
+  `cat`, and derives the Wi-Fi channel from `iw link` frequency (calling
+  `iw dev ... info` only when absent). Ubuntu `netspeed.sh` now uses bash with
+  a `printf -v` `human()` formatter, self-pipe wait, pure-Bash metadata
+  parsing/normalization and nmcli unescaping, cached `iw` presence, and the
+  same channel derivation/fallback. Isolated 20-second runs on CachyOS:
+  `network-traffic.sh` 0.65% → 0.33% of one core, `netspeed.sh` (old `/bin/sh`
+  vs new bash) 1.78% → 0.34%, `media-idle-inhibit.sh` old 5-second poll
+  0.76% → 0.38% including one startup refresh (0.00% steady state). Mock event
+  tests, network fixture tests (SSID escaping, cache reuse, channel/`iw`
+  fallback), ShellCheck, pyflakes, both Python suites (16 + 20), and JSON
+  output checks pass. CachyOS live copies deployed with backup
+  `~/.local/state/cachyos-config-backups/20261229-162049-5KrqvuCL`, Waybar
+  reloaded, and the media-idle helper restarted: one `dbus-monitor` plus one
+  `pactl subscribe` child, lock held, and the idle inhibitor held while Brave
+  was Playing. Ubuntu action: the PENDING bullet below (same two script paths,
+  plus restart the media-idle helper).
 - `2026-12-29` (audit fixes): hardened per-user runtime paths and network
   metadata handling. Fullscreen border helpers, `focus-window.sh` (OSD ID file),
   the media-idle/move-workspace locks and both `update-all.sh` workflows now
@@ -476,7 +501,16 @@ direction.
   Restart Waybar (SIGUSR2) and start a new Sway session (or restart the Sway
   helpers) for the new lock paths; the next login applies `sway-displaylink`.
   Verify `stat -c '%a %n' "$HOME/.local/state/sway-displaylink-debug" "$HOME/.local/state/sway-displaylink-debug/session.log"`
-  prints `700` and `600`. Added 2026-12-29.
+  prints `700` and `600`. The same `netspeed.sh` and `media-idle-inhibit.sh`
+  paths include the performance rewrites above; after installing them, reload
+  the Waybar module process (`pkill -USR2 -x waybar`) and restart the
+  media-idle helper separately because Sway `exec` does not rerun on reload:
+  `pkill -f '[m]edia-idle-inhibit\.sh' || true; sleep 0.5; swaymsg exec "$HOME/.config/sway/scripts/media-idle-inhibit.sh"`.
+  Verify `pgrep -af 'media-idle-inhibit\.sh'` shows one helper with one
+  `dbus-monitor` and one `pactl subscribe` child, `systemd-inhibit --list`
+  shows `sway-media-idle` while playback is active and clears it when stopped,
+  and `timeout 2 "$HOME/.config/waybar/scripts/netspeed.sh" | head -n 1 | python3 -m json.tool >/dev/null`
+  exits 0 (valid JSON). Added 2026-12-29.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
