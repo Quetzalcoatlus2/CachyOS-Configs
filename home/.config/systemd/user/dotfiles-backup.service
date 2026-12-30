@@ -3,4 +3,7 @@ Description=Automated Dotfiles Git Backup
 
 [Service]
 Type=oneshot
+# Keep the periodic snapshot/push out of the foreground CPU and I/O path.
+Nice=10
+IOSchedulingClass=idle
 ExecStart=%h/.local/bin/backup-dotfiles.sh

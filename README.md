@@ -251,9 +251,12 @@ is reference-only, never merged into `main`. The io-scheduler udev warnings
 seen at the 2026-12-04 boot predate the TEST-guarded rule deployed on
 2026-12-06 (`adios` confirmed on the whole NVMe device); the next boot
 should be warning-free. Also noted 2026-12-10: the tracked sysctl sets
-`vm.swappiness = 180` but the effective runtime value is 150 and no setter
-was found in sysctl files, the kernel command line, zram-generator, or
-Ananicy rules — left documented rather than churned. Two kernels are
+`vm.swappiness = 180` but the effective runtime value is 150. On 2026-12-30
+the setter was found: `/usr/lib/udev/rules.d/30-zram.rules` applies
+`SYSCTL{vm.swappiness}=150` when `zram0` reaches `initstate=1`, after
+`systemd-sysctl.service` has run. The tracked file is left as-is while the
+root-only `/etc/sysctl.d/` copy cannot be redeployed; aligning the tracked
+value to 150 removes the misleading override on the next root deploy. Two kernels are
 installed (`linux-cachyos-rc`, the intended default per the user, and
 `linux-cachyos-bore-lto`; a later boot on 2026-12-23 selected `bore-lto` —
 see the 2026-12-25 live re-check at the end). Whole-system checks on 2026-12-11:
@@ -845,3 +848,73 @@ checker ran (4.15 s, 0 updates, snapshot created) and Waybar's update
 indicator was refreshed. ShellCheck, `bash -n`, both Python suites (16 + 20),
 `sync.sh validate` and `sync.sh check` pass. Ubuntu has its own
 `update-all.sh` and `updates.sh`; no Ubuntu deployment is required.
+
+IdeaPad power-profile boot-ordering fix 2026-12-30: the 2026-12-27 11:14
+boot ran the old `Type=oneshot` unit. `systemd-analyze` still shows that
+historical boot's ~33 s userspace graphical-target time (43 s userspace
+total): `multi-user.target` waited ~25 s for `powerprofilesctl` while the
+D-Bus-activated `power-profiles-daemon.service` was ordered after
+`multi-user.target`, a startup deadlock. Commit `d95290b` changed the unit
+to `Type=exec`; the live `/etc/systemd/system/ideapad-power-profile.service`
+matches the repository (`systemctl show -p Type` = `exec`), and a subsequent
+20:47 AC transition completed in 539 ms, so the start job no longer blocks
+boot. The next reboot must confirm the graphical-target timing drops; the
+pending verification is in the Ubuntu ledger's `PENDING(cachyos, verify)`
+bullet. This note closes the reference in the 2026-12-10 audit above.
+
+System maintenance and optimization pass 2026-12-30 (evening): no failed
+system or user units, zero orphan packages, `checkupdates` reports zero
+pending updates, no `.pacnew`/`.pacsave`, journal is 80.3 MiB under the
+256 MiB cap, root has 70 GiB free, zram holds ~1.9 GiB of swapped pages
+compressed into ~0.76 GiB, `systemd-oomd` is active, the battery is on the
+`power-saver` profile, and the helper stack measured 0.2% of one core
+(network-traffic 0.20%, calendar/notifications 0.03% each, the rest 0.00%).
+Two optimizations were applied without root:
+
+- **Waybar notifications emitter:** `notifications.sh` followed
+  `dbus-monitor` raw, so each notification signal's multi-line body (47
+  lines / 2,308 bytes for one Notify call including GetServerInformation and
+  mako's ListNotifications) was walked by bash's read builtin. It now pipes
+  through the same `grep --line-buffered -oE
+  'interface=(...); member=...'` token filter used by `media-idle-inhibit.sh`
+  (4 tokens / 246 bytes, ~9x less data) and sweeps the coproc's
+  `dbus-monitor`/`grep` children recursively on cleanup so no monitor is
+  orphaned when the script exits or Waybar restarts. The CachyOS and Ubuntu
+  copies are identical. Deployed live with backup
+  `~/.local/state/cachyos-config-backups/20261230-212928-49b63ed5`; Waybar
+  was reloaded and shows one persistent emitter with one `dbus-monitor` and
+  one `grep --line-buffered` child. Standalone live test printed `0 → 1 → 0`
+  across a `notify-send` and `makoctl dismiss -a`; ShellCheck, `bash -n` and
+  JSON validation pass. Ubuntu deployment is covered by its existing
+  `PENDING(ubuntu)` script-fixes bullet.
+- **Dotfiles backup priority:** `dotfiles-backup.service` now sets `Nice=10`
+  and `IOSchedulingClass=idle`, keeping the periodic rsync/git push out of
+  the foreground CPU and I/O path; the script is unchanged. Deployed live
+  with backup `~/.local/state/cachyos-config-backups/20261230-213026-f7f71c48`
+  and verified with `systemctl --user show` (`Nice=10`,
+  `IOSchedulingClass=idle`).
+
+Audit findings left as root-requiring optional PENDINGs (exact commands in
+`ubuntu-thinkpad/README.md`):
+
+- **Duplicate mDNS responders:** `avahi-daemon.service` (active/enabled,
+  PID 705) and `systemd-resolved` mDNS (`resolvectl status`: `+mDNS` on
+  wlan0) both run; boot logs report avahi's "Detected another IPv4/IPv6
+  mDNS stack running on this host" and resolved's "another mDNS responder",
+  and avahi logged a hostname conflict (`device-2.local`). The avahi libraries
+  stay (required by libcups/nss-mdns/ostree/passim/pipewire-pulse/tinysparql)
+  but the daemon is unnecessary here: 0 KDE Connect devices, cups inactive,
+  and `/etc/nsswitch.conf` resolves via `resolve`. Recommended:
+  `sudo systemctl disable --now avahi-daemon.socket avahi-daemon.service`.
+  Brave also binds 5353, so re-check `ss -lunp` after disabling.
+- **Mirror ranking entry country:** the boot run of
+  `cachyos-rate-mirrors.service` reached `network-online.target` before DNS
+  resolution: `curl geoip.kde.org` failed and it fell back to "entry country:
+  none", though rate-mirrors retried and ranked 1,198 Arch / 36 CachyOS
+  mirrors in 30 s. `/etc/conf.d/cachyos-rate-mirrors.env` supports
+  `RATE_MIRRORS_ENTRY_COUNTRY=BE` (system timezone Europe/Brussels);
+  setting it avoids the geoip lookup and improves country-local ranking.
+
+Regular paccache retention owns 246 candidates (385.2 MiB) until the next
+timer; the three recent chrome_crashpad coredumps total 148 KiB and need no
+action.

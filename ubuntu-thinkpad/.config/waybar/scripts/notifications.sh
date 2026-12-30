@@ -20,11 +20,21 @@ else
   makoctl="$(command -v makoctl 2>/dev/null || true)"
 fi
 
-cleanup() {
+stop_monitor() {
   if [[ -n "$mon_pid" ]]; then
+    # mon_pid is the coproc subshell when the grep pipeline is active; kill
+    # its dbus-monitor/grep children before the subshell so dbus-monitor
+    # cannot survive as an orphan while idle.
+    command -v pkill >/dev/null 2>&1 && pkill -TERM -P "$mon_pid" 2>/dev/null || true
     kill "$mon_pid" 2>/dev/null || true
     wait "$mon_pid" 2>/dev/null || true
+    mon_pid=""
   fi
+  command -v pkill >/dev/null 2>&1 && pkill -TERM -P $$ 2>/dev/null || true
+}
+
+cleanup() {
+  stop_monitor
 }
 trap cleanup EXIT
 trap 'exit 0' INT TERM
@@ -62,27 +72,35 @@ refresh
 
 # Follow mako's D-Bus activity (eavesdropping is allowed on the session bus).
 # ListNotifications is our own makoctl call and must not retrigger a refresh.
+# dbus-monitor prints a multi-line block (header plus string body) per signal;
+# compress it to one short interface/member token so bash's read builtin does
+# not walk every body line (the same technique as media-idle-inhibit.sh).
 if command -v dbus-monitor >/dev/null 2>&1; then
-  coproc MON {
-    exec dbus-monitor --session \
-      "eavesdrop='true',interface='org.freedesktop.Notifications'" \
-      "eavesdrop='true',interface='fr.emersion.Mako'" 2>/dev/null
-  }
+  if command -v grep >/dev/null 2>&1; then
+    coproc MON {
+      exec dbus-monitor --session \
+        "eavesdrop='true',interface='org.freedesktop.Notifications'" \
+        "eavesdrop='true',interface='fr.emersion.Mako'" 2>/dev/null \
+        | grep --line-buffered -oE 'interface=(org\.freedesktop\.Notifications|fr\.emersion\.Mako); member=[A-Za-z]+'
+    }
+  else
+    coproc MON {
+      exec dbus-monitor --session \
+        "eavesdrop='true',interface='org.freedesktop.Notifications'" \
+        "eavesdrop='true',interface='fr.emersion.Mako'" 2>/dev/null
+    }
+  fi
   mon_pid=$!
   while true; do
     if IFS= read -r -t 30 -u "${MON[0]}" event; then
       check_parent || exit 0
       case "$event" in
-        "method call "*|"signal "*)
-          case "$event" in
-            *"interface=fr.emersion.Mako"*"member=ListNotifications"*) ;;
-            *"interface=org.freedesktop.Notifications"*|*"interface=fr.emersion.Mako"*)
-              # Coalesce bursts (dismiss -a emits one signal per notification).
-              while IFS= read -r -t 0.15 -u "${MON[0]}" _; do :; done
-              check_parent || exit 0
-              refresh
-              ;;
-          esac
+        *"interface=fr.emersion.Mako"*"member=ListNotifications"*) ;;
+        *"interface=org.freedesktop.Notifications"*|*"interface=fr.emersion.Mako"*)
+          # Coalesce bursts (dismiss -a emits one signal per notification).
+          while IFS= read -r -t 0.15 -u "${MON[0]}" _; do :; done
+          check_parent || exit 0
+          refresh
           ;;
       esac
     else
@@ -95,9 +113,7 @@ if command -v dbus-monitor >/dev/null 2>&1; then
       fi
     fi
   done
-  kill "$mon_pid" 2>/dev/null || true
-  wait "$mon_pid" 2>/dev/null || true
-  mon_pid=""
+  stop_monitor
 fi
 
 # Bash self-pipe wait avoids spawning sleep for every fallback refresh.

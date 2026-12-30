@@ -86,6 +86,7 @@ tools rather than OS components.
   Added 2026-12-25, corrected after review the same day.
 - PENDING(ubuntu, optional): PipeWire audio instead of PulseAudio (the r/linux thread's headline example; Ubuntu 22.04 still runs PulseAudio as the audio server — verify first with `pactl info | grep 'Server Name'`). Jammy recipe: `sudo apt-get install -y pipewire-audio-client-libraries wireplumber` (this pulls the pipewire-pulse replacement; confirm names with `apt-cache policy pipewire-pulse`), then `systemctl --user enable --now pipewire pipewire-pulse wireplumber && systemctl --user mask pulseaudio.service pulseaudio.socket`; verify `pactl info` reports "PulseAudio (on PipeWire ...)". Undo: `systemctl --user unmask pulseaudio.service pulseaudio.socket && systemctl --user disable --now pipewire pipewire-pulse wireplumber`. Lower priority than the GPU-freeze work; skip if it complicates the corporate image. Added 2026-12-25.
 - PENDING(ubuntu, optional): dbus-broker instead of dbus-daemon (2026-12-25 r/linux ledger) — `sudo apt-get install -y dbus-broker && sudo systemctl enable --now dbus-broker.service` (conflicts with `dbus.service`; check GlobalProtect/Ansible compatibility first; undo with `sudo systemctl disable --now dbus-broker.service && sudo systemctl enable --now dbus.service`). Added 2026-12-25.
+- PENDING(ubuntu, optional): deduplicate mDNS responders (2026-12-30 audit, from the CachyOS duplicate-stack finding) — check `systemctl is-active avahi-daemon` and `resolvectl mdns`; if both report active, pick one stack. On CachyOS `systemd-resolved` mDNS is primary and `avahi-daemon` is the redundant one (0 KDE Connect devices, cups inactive, nsswitch resolves via `resolve`), while Ubuntu may need avahi's D-Bus API for printers or KDE Connect — verify those first. To keep resolved and disable avahi: `sudo systemctl disable --now avahi-daemon.socket avahi-daemon.service`; verify `resolvectl status` still shows `+mDNS` and `getent hosts <host>.local` works; undo with `sudo systemctl enable --now avahi-daemon.socket avahi-daemon.service`. Added 2026-12-30.
 - Ubuntu classification note: `run0` is deferred because Ubuntu 22.04 ships systemd 249; Chrony and nftables-backed UFW are already the Ubuntu direction (`iptables -V` should report `nf_tables` — verify on host).
 
 CachyOS review pass (2026-12-25, after the switches above):
@@ -603,7 +604,12 @@ direction.
   with a `dbus-monitor` child (both shared emitters also gained self-pipe
   fallback waits in `822c5d3`, so they no longer fork `sleep` when a watcher
   exits). Added 2026-12-29; updated for the grep filter the same day and for
-  the shared emitter installs on 2026-12-30.
+  the shared emitter installs on 2026-12-30. The `notifications.sh` copied
+  here also carries the 2026-12-30 token-stream compression (one
+  `grep --line-buffered -oE 'interface=(org\.freedesktop\.Notifications|fr\.emersion\.Mako); member=[A-Za-z]+'`
+  child between `dbus-monitor` and the shell loop; verify a single
+  `dbus-monitor` + single `grep` pair and no orphaned `dbus-monitor` after a
+  Waybar reload).
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
@@ -1134,6 +1140,45 @@ direction.
   manual run. `pacman -Qk` non-clean entries are all unreadable-by-user
   paths (amd-ucode image, bind zones, nfs statd). No Ubuntu deployment
   required by this pass.
+- PENDING(cachyos, optional): disable the duplicate Avahi mDNS responder
+  (2026-12-30 system audit) — CachyOS runs both `avahi-daemon.service`
+  (active, enabled, socket; PID 705) and `systemd-resolved` mDNS (`resolvectl
+  status` shows `+mDNS` globally and on wlan0); boot logs show avahi's
+  "Detected another IPv4/IPv6 mDNS stack running on this host", resolved's
+  "another mDNS responder", and an avahi hostname conflict
+  (`device-2.local`). The avahi libraries remain required by libcups,
+  nss-mdns, ostree, passim, pipewire-pulse and tinysparql; the daemon is not:
+  0 KDE Connect devices, cups inactive, nsswitch resolves via `resolve`.
+  Disable with `sudo systemctl disable --now avahi-daemon.socket
+  avahi-daemon.service`; verify `resolvectl status` keeps `+mDNS` and
+  `ss -lunp | grep :5353`, and re-enable with `sudo systemctl enable --now
+  avahi-daemon.socket avahi-daemon.service` if printers/KDE Connect need
+  avahi. Delete this bullet when done or accepted. Added 2026-12-30.
+- PENDING(cachyos, optional): set the rate-mirrors entry country (2026-12-30
+  system audit) — `cachyos-rate-mirrors.service` starts after
+  `network-online.target` but before DNS is ready, so `curl geoip.kde.org`
+  fails with `Could not resolve host` and it logs "Using entry country:
+  none" (still ranks mirrors: 1,198 Arch / 36 CachyOS in 30 s). Pin Belgium
+  with `printf 'RATE_MIRRORS_ENTRY_COUNTRY=BE\n' | sudo tee
+  /etc/conf.d/cachyos-rate-mirrors.env`, then `sudo systemctl start
+  cachyos-rate-mirrors.service` and expect `Using entry country: BE` in
+  `journalctl -u cachyos-rate-mirrors.service`. Undo with `sudo rm
+  /etc/conf.d/cachyos-rate-mirrors.env && sudo systemctl start
+  cachyos-rate-mirrors.service`. Added 2026-12-30.
+- PENDING(cachyos, verify): next reboot confirms the IdeaPad power-profile
+  `Type=exec` fix (commit `d95290b`; live unit matches repo; a 20:47 AC
+  transition completed in 539 ms) — after the next boot run
+  `systemd-analyze` (graphical.target should be well below the old 33 s
+  userspace, where multi-user.target waited ~25 s) and `systemctl show -p
+  Type ideapad-power-profile.service` (expect `exec`), then record the
+  result and delete this bullet. Added 2026-12-30.
+- PENDING(cachyos, optional): align tracked `vm.swappiness` with the
+  effective value (2026-12-30 system audit) — `/usr/lib/udev/rules.d/30-zram.rules`
+  sets `SYSCTL{vm.swappiness}=150` when zram0 reaches `initstate=1`, after
+  `systemd-sysctl.service` applied `99-cachyos-laptop.conf` (180); runtime is
+  150. Recommended: `sudo sed -i 's/^vm.swappiness = 180$/vm.swappiness = 150/'
+  /etc/sysctl.d/99-cachyos-laptop.conf` and update the tracked file to
+  match; verify with `sysctl vm.swappiness` (150). Added 2026-12-30.
 - PENDING(cachyos, optional): battery wear measured `2026-12-15` at
   20.43 Wh full / 35 Wh design (58%). No agent action; replace the battery
   only if runtime is now insufficient. Delete this bullet when replaced or
