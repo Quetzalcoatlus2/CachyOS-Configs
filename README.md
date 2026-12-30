@@ -725,3 +725,45 @@ Undo for the whole tuning: `echo 0 | sudo tee /sys/kernel/mm/ksm/run`,
 `echo always | sudo tee /sys/kernel/mm/transparent_hugepage/enabled`,
 `sudo rm /etc/tmpfiles.d/99-memory-tuning.conf`,
 `sudo systemctl disable --now systemd-oomd.service`.
+
+Scheduler evaluation 2026-12-30: the running
+`7.4.0-6-cachyos-bore-lto` kernel uses BORE on top of EEVDF
+(`CONFIG_SCHED_BORE=y`, `sched_bore=1`, CachyOS default burst tunables,
+`sched_autogroup_enabled=1`). On this 4-core/8-thread Ryzen 5 3500U,
+`acpi-cpufreq` + `schedutil` is the only available driver/governor path (no
+CPPC, so no `amd_pstate`). `/sys/devices/system/cpu/cpufreq/boost` is 1 on
+AC and observed `scaling_cur_freq` reaches ~3.07 GHz even though
+`scaling_max_freq` reports the 2.1 GHz base P-state; `cpupower`'s "boost not
+supported" line is misleading, boost is demonstrably active. A temporary C
+wake-latency probe (nanosleep overshoot, nice 0, tiny timer slack)
+measured idle p50/p95/p99/max 25.7/40.8/52.6/161 µs (2000 iterations); with
+all eight CPUs saturated by pinned nice-0 busy loops, 1 ms timers held
+23.0/35.5/76.4/641 µs (2500 iterations) and 16 ms frame-style timers
+29.5/35.4/46.2/193 µs (500 iterations). The artificial burst raised CPU PSI
+only transiently (`some avg10` 0.07 → 8.14 during the hogs, 0.23 shortly
+after), package temperature reached ~62 °C (back to 57.8 °C minutes later),
+and the boot journal showed no throttle/thermal warnings. Ananicy-cpp's
+stock rules (browsers/terminals `Doc-View` nice -4, sway RR, PipeWire -12,
+Waybar `Service` +10) remain in place; they adjust nice weights while BORE
+adds burst penalties, and the earlier decision not to churn these rules
+still stands.
+
+sched_ext is installed (`scx-scheds`, `scx-tools`, `scx-manager`) but not
+attached: `scx.service` is disabled/inactive,
+`/sys/kernel/sched_ext/state` is `disabled`, and `/etc/default/scx` still
+names the legacy `scx_cosmos`. `scx_loader.service` was D-Bus-activated
+during inspection (disabled at boot) and is idle, with no BPF scheduler
+loaded. It stays unloaded: CachyOS documents BORE for interactive/gaming
+workloads and EEVDF as the general-purpose default; the Phoronix June 2026
+BORE benchmark found throughput essentially matching the default EEVDF
+kernel (slightly behind on geometric mean); and a published full-saturation
+evaluation of sched_ext on a 32-thread Ryzen found `scx_lavd`/`scx_bpfland`
+wake p99 of 3.1/1.0 ms versus 63 µs for EEVDF (though that thread count is
+not directly comparable to this 8-thread host, the slice-wait direction is
+the same risk when all 8 threads are runnable). Conclusion: keep BORE and
+the packaged priorities; there is no measured reason to switch to EEVDF or
+sched_ext for this browser-heavy 4c/8t APU. If UI stutter is perceived later,
+EEVDF can be A/B-tested on the same kernel with
+`echo 0 | sudo tee /proc/sys/kernel/sched_bore` and reverted with
+`echo 1 | sudo tee /proc/sys/kernel/sched_bore` (until reboot; persist a
+`kernel.sched_bore = 0` sysctl drop-in only if EEVDF clearly wins).
