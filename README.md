@@ -767,3 +767,47 @@ EEVDF can be A/B-tested on the same kernel with
 `echo 0 | sudo tee /proc/sys/kernel/sched_bore` and reverted with
 `echo 1 | sudo tee /proc/sys/kernel/sched_bore` (until reboot; persist a
 `kernel.sched_bore = 0` sysctl drop-in only if EEVDF clearly wins).
+
+Shell and Waybar helper startup pass 2026-12-30: profiling found two
+per-shell costs in `home/.zshrc`. The distro
+`/usr/share/cachyos-zsh-config/cachyos-config.zsh` defines
+`alias cleanup="sudo pacman -Rsn $(pacman -Qtdq)"`, which eagerly runs
+`pacman -Qtdq` for ~0.3 s on every shell start; the `cleanup` function below
+replaces that alias anyway, so a temporary `pacman` function now short-circuits only
+`-Qtdq` (returning 1 like the empty real query) while sourcing the distro
+defaults, then `unfunction pacman` restores the real command. The same file
+was also letting the distro alias shadow the tracked `cleanup` function;
+`unalias update cleanup` now leaves the intended function active (verified
+`whence -w cleanup` is `function`, `alias cleanup` is absent, and the function
+body is intact). The duplicate `[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh`
+line was removed because the distro config already sources `~/.p10k.zsh`, and
+the fastfetch banner is now gated on stdout being a real terminal
+(`[[ -t 1 ]]`), so scripted or piped shells neither pay ~0.33–0.4 s nor emit
+banner output into captured stdout while real terminals still show it. A/B
+timings using the old and new `.zshrc` in temporary `ZDOTDIR`s (9 runs each,
+alternating): non-TTY `zsh -i -c exit` with fastfetch shimmed 0.521 s → 0.210 s
+(60% faster, ~0.31 s saved); with real fastfetch 0.977 s → 0.210 s (79% faster,
+~0.77 s saved; fastfetch still runs for interactive TTY shells). Final shell
+state matches the old baseline except the intended `cleanup` alias → function
+fix, and real `foot` answers fastfetch's terminal queries in 0.31–0.39 s, so
+its modules were left unchanged. `network-traffic.sh` now loads the metadata
+cache once into shell variables instead of re-reading its NUL fields every
+tick, snapshots `/proc/net/route` and reparses only when the content changes
+(still read every second so failover is immediate), loads and persists the rate
+state in memory while still writing the state file each tick, caches the
+wireless-interface check per interface, and checks the exact parent PID on the
+first tick and every 30 ticks with a cheap `kill -0` in between. Output,
+tooltips, the 1-second cadence and the 15-second metadata refresh are
+unchanged: raw JSON output is byte-identical to the old script for wireless and
+wired fixtures, all 18 network fixture tests pass, dynamic route failover
+(wlan0 → eth0) and expired-metadata refresh were verified, and the 250-loop
+CPU benchmark fell from ~0.81 ms to ~0.55 ms per tick (~32% less); a 45-second
+isolated sample measured 0.200% → 0.156% of one core, and the reloaded live
+helper averaged 0.150% over 60 s with its state file updating every second.
+Both CachyOS files were deployed with backup
+`~/.local/state/cachyos-config-backups/20261230-122656-JuGHYe66`; Waybar was
+reloaded in place (one Waybar process, fresh emitters, live JSON verified),
+ShellCheck, `zsh -n`, both Python suites (16 + 20) and `sync.sh check` pass
+(124/124 non-root live files match; the four root-only files remain
+UNVERIFIED without sudo). Ubuntu has its own `.zshrc` and `netspeed.sh`; this
+pass requires no Ubuntu deployment.

@@ -1,7 +1,9 @@
 export PATH="$HOME/.local/bin:$PATH"
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
 
-FORCE_COLOR=1 fastfetch 2>/dev/null
+# Only draw the banner on a real terminal: `zsh -i -c ...` and piped shells
+# shouldn't pay ~0.4s or emit fastfetch output into captured output.
+[[ -t 1 ]] && FORCE_COLOR=1 fastfetch 2>/dev/null
 
 # Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
 # Initialization code that may require console input (password prompts, [y/n]
@@ -10,10 +12,21 @@ if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
 
+# cachyos-config.zsh defines `alias cleanup="sudo pacman -Rsn $(pacman -Qtdq)"`,
+# which runs `pacman -Qtdq` eagerly (~0.3s) on every shell start. The cleanup
+# function below replaces that alias anyway, so short-circuit only that exact
+# query while sourcing the distro defaults, then restore real pacman.
+pacman() {
+    if [[ $# -eq 1 && $1 == -Qtdq ]]; then
+        return 1
+    fi
+    command pacman "$@"
+}
 source /usr/share/cachyos-zsh-config/cachyos-config.zsh
+unfunction pacman
 
-# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+# ~/.p10k.zsh is already sourced by cachyos-config.zsh above; sourcing it
+# again just reruns the 1.7k-line config for every new shell.
 
 # Overrides the p10k default threshold of 3s (set in ~/.p10k.zsh) so every command shows its duration.
 typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_THRESHOLD=0
@@ -29,7 +42,7 @@ setopt interactivecomments
 export COLORTERM=truecolor
 export HISTORY_IGNORE="(\&|[bf]g|c|clear|history|exit|q|pwd|* --help)"
 
-unalias update 2>/dev/null
+unalias update cleanup 2>/dev/null
 
 function update {
   command paru \

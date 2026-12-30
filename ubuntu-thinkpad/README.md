@@ -514,6 +514,22 @@ direction.
   tab, CachyOS available memory rose from 0.66 GiB to ~2.7 GiB, memory PSI
   fell to 0.00, and zram data dropped from 2.7 GiB to 1.4 GiB. No Ubuntu
   deployment required.
+- `2026-12-30` (CachyOS shell/helper startup pass): CachyOS-only
+  `home/.zshrc` changes remove the eager `pacman -Qtdq` alias expansion while
+  sourcing `/usr/share/cachyos-zsh-config/cachyos-config.zsh` (~0.31 s per
+  shell), unalias the distro `cleanup` alias so the tracked `cleanup` function
+  is active, drop the duplicate `~/.p10k.zsh` source, and gate the fastfetch
+  banner on a TTY (`[[ -t 1 ]]`); non-TTY `zsh -i -c exit` dropped 0.521 s →
+  0.210 s (0.977 s → 0.210 s with real fastfetch), while interactive terminals
+  still display the banner. CachyOS-only `home/.config/waybar/scripts/network-traffic.sh`
+  loads metadata/state once into memory, caches route parsing until
+  `/proc/net/route` changes, checks the parent PID cheaply between exact
+  30-tick checks, and caches the wireless flag; output is byte-identical and
+  the 1 s cadence / 15 s metadata refresh are unchanged (~0.81 ms → ~0.55 ms
+  per tick, live 0.150% of one core over 60 s). Deployed with backup
+  `~/.local/state/cachyos-config-backups/20261230-122656-JuGHYe66`, Waybar
+  reloaded, `sync.sh check` green. Ubuntu uses its own `.zshrc` and
+  `netspeed.sh`, so no Ubuntu deployment or new PENDING item is required.
 - PENDING(ubuntu): **deploy the 2026-12-29 script fixes** — from the repository
   root install the changed user files:
   `install -m 0755 ubuntu-thinkpad/.local/bin/sway-displaylink "$HOME/.local/bin/sway-displaylink"`,
