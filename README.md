@@ -901,12 +901,13 @@ Audit findings left as root-requiring optional PENDINGs (exact commands in
   PID 705) and `systemd-resolved` mDNS (`resolvectl status`: `+mDNS` on
   wlan0) both run; boot logs report avahi's "Detected another IPv4/IPv6
   mDNS stack running on this host" and resolved's "another mDNS responder",
-  and avahi logged a hostname conflict (`device-2.local`). The avahi libraries
-  stay (required by libcups/nss-mdns/ostree/passim/pipewire-pulse/tinysparql)
-  but the daemon is unnecessary here: 0 KDE Connect devices, cups inactive,
-  and `/etc/nsswitch.conf` resolves via `resolve`. Recommended:
-  `sudo systemctl disable --now avahi-daemon.socket avahi-daemon.service`.
-  Brave also binds 5353, so re-check `ss -lunp` after disabling.
+  and avahi logged a hostname conflict (`device-2.local`). **Decision
+  2026-12-30: keep Avahi enabled** for future KDE Connect use (and possible
+  printer/scanner discovery); do not disable `avahi-daemon`/its socket. The
+  duplicate warning is accepted for now; if it becomes a problem, keep Avahi
+  and disable systemd-resolved's mDNS instead (with `nss-mdns` for `.local`
+  resolution) rather than breaking Avahi clients. Brave also binds 5353, so
+  `ss -lunp | grep :5353` shows multiple responders regardless.
 - **Mirror ranking entry country:** the boot run of
   `cachyos-rate-mirrors.service` reached `network-online.target` before DNS
   resolution: `curl geoip.kde.org` failed and it fell back to "entry country:

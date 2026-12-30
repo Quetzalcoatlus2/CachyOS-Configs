@@ -944,20 +944,20 @@ direction.
   2026-12-10.
 - CachyOS audit deploys completed: `2026-12-10`; the LLMNR-off and journald-cap drop-ins were installed via polkit and verified (`resolvectl llmnr` reports Global: no; journal at 49.5M under the new cap). Root Micro files and the Snapper config were hash-verified identical to the repository (all Snapper cleanup keys remain "no"). `/boot/limine.conf` was inspected and intentionally left untracked — limine-snapper-sync regenerates it with 200 snapshot entries on every transaction (369 KB), so its durable settings are recorded in `../README.md` instead of versioning the generated file.
 - PENDING(cachyos, optional): enroll TPM2 unlock for the LUKS volume —
-  the device is `/dev/nvme0n1p2` (`lsblk -f` crypto_LUKS). **Do not run a bare
-  `--tpm2-device=auto`:** in systemd 263 `--tpm2-pcrs=` defaults to empty
-  (no PCR binding) and `--tpm2-with-pin` defaults to no, so anyone with the
-  laptop could unseal the drive from arbitrary boot media. With Secure Boot
-  currently disabled, prefer TPM2 + PIN + PCR 7:
+  the device is `/dev/nvme0n1p2` (`lsblk -f` crypto_LUKS; verified 2026-12-30:
+  keyslot 0 is the only LUKS2 argon2id slot, no TPM2 token yet). **Do not run
+  a bare `--tpm2-device=auto`:** in systemd 263 `--tpm2-pcrs=` defaults to
+  empty (no PCR binding) and `--tpm2-with-pin` defaults to no, so anyone with
+  the laptop could unseal the drive from arbitrary boot media. User decision
+  2026-12-30: enable Secure Boot first, then enroll TPM2 **after** Secure
+  Boot is active and verified (enabling Secure Boot changes PCR 7 and
+  invalidates an earlier PCR7 token), keeping the LUKS passphrase slot:
   `sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7
   --tpm2-with-pin=yes /dev/nvme0n1p2` (enter the current LUKS passphrase,
-  then set a TPM PIN; the existing passphrase slot remains as fallback if
-  PCRs change across firmware/kernel updates). If a bare TPM2 token was
-  already enrolled, remove it first with `sudo systemd-cryptenroll
-  --wipe-slot=tpm2 /dev/nvme0n1p2` and verify with `sudo cryptsetup
-  luksDump /dev/nvme0n1p2`. Test the unlock at a reboot with the passphrase
-  ready. Secure Boot with signed Limine and enrolled config/BLAKE2B hashes is
-  the stronger long-term option (see `/usr/share/doc/limine/USAGE.md`).
+  then set a TPM PIN; the existing passphrase slot remains as fallback). If a
+  bare TPM2 token is ever enrolled, remove it with `sudo systemd-cryptenroll
+  --wipe-slot=tpm2 /dev/nvme0n1p2` and verify with `sudo cryptsetup luksDump
+  /dev/nvme0n1p2`. Test the unlock at a reboot with the passphrase ready.
   Added 2026-12-10; corrected 2026-12-30 after the safety review.
 - Audit 7: `2026-12-10`; hibernate chain verified intact without rebooting
   (12G swapfile, `map-swapfile` resume offset 3337964 matches the kernel
@@ -1151,20 +1151,13 @@ direction.
   manual run. `pacman -Qk` non-clean entries are all unreadable-by-user
   paths (amd-ucode image, bind zones, nfs statd). No Ubuntu deployment
   required by this pass.
-- PENDING(cachyos, optional): disable the duplicate Avahi mDNS responder
-  (2026-12-30 system audit) — CachyOS runs both `avahi-daemon.service`
-  (active, enabled, socket; PID 705) and `systemd-resolved` mDNS (`resolvectl
-  status` shows `+mDNS` globally and on wlan0); boot logs show avahi's
-  "Detected another IPv4/IPv6 mDNS stack running on this host", resolved's
-  "another mDNS responder", and an avahi hostname conflict
-  (`device-2.local`). The avahi libraries remain required by libcups,
-  nss-mdns, ostree, passim, pipewire-pulse and tinysparql; the daemon is not:
-  0 KDE Connect devices, cups inactive, nsswitch resolves via `resolve`.
-  Disable with `sudo systemctl disable --now avahi-daemon.socket
-  avahi-daemon.service`; verify `resolvectl status` keeps `+mDNS` and
-  `ss -lunp | grep :5353`, and re-enable with `sudo systemctl enable --now
-  avahi-daemon.socket avahi-daemon.service` if printers/KDE Connect need
-  avahi. Delete this bullet when done or accepted. Added 2026-12-30.
+- `2026-12-30` user decision: **keep the Avahi mDNS daemon** on CachyOS for
+  future KDE Connect (and potential printer/scanner discovery); do not run
+  the earlier "disable avahi-daemon" suggestion. The duplicate responder with
+  `systemd-resolved` is accepted; if ever revisited, keep Avahi and disable
+  resolved mDNS (with `nss-mdns` for `.local`) rather than breaking KDE
+  Connect. The Ubuntu optional mDNS bullet above should likewise check
+  printers/KDE Connect first.
 - PENDING(cachyos, optional): set the rate-mirrors entry country (2026-12-30
   system audit) — `cachyos-rate-mirrors.service` starts after
   `network-online.target` but before DNS is ready, so `curl geoip.kde.org`
@@ -1230,29 +1223,45 @@ direction.
   (sway execs cover startup). `fwupdmgr get-devices` enumerates fine.
   Found unrecorded: Secure Boot is disabled (see PENDING below). No
   deployments required.
-- PENDING(cachyos, optional): Secure Boot is disabled (`bootctl status`
-  reports `Secure Boot: disabled`, TPM2 support yes, loader Limine
-  12.11.3; measured 2026-12-15, previously unrecorded). Enabling it with
-  Limine means signing the boot chain / MOK enrollment — a bootloader
-  policy change that needs an explicit user choice and current
-  Limine/CachyOS documentation, not a blind toggle; a botched enrollment
-  can lock the machine out of boot. LUKS at rest is unaffected either
-  way. Delete when enabled or consciously accepted as-is.
+- PENDING(cachyos): **enable Secure Boot with Limine (user decision
+  2026-12-30)** — `bootctl status` shows Secure Boot disabled, TPM2 available,
+  Limine 12.12.0, `Measured UKI/OS: no`; firmware has existing PK/KEK/db/dbx
+  and SetupMode=0. CachyOS tooling is ready: `ENABLE_VERIFICATION=yes`
+  (BLAKE2b hashes for boot files), hooks
+  `/etc/boot/hooks/pre.d/10-limine-reset-enroll` and
+  `/etc/boot/hooks/post.d/90-limine-enroll-config`, and
+  `limine-enroll-config` signs the Limine binary with `sbctl` when installed.
+  User wants Windows Boot Manager kept bootable, so enroll `--microsoft` keys.
+  Safe staged procedure: install `sbctl`, `sbctl create-keys`, add
+  `ENABLE_ENROLL_LIMINE_CONFIG=yes` and `ENABLE_LIMINE_FALLBACK=no` to
+  `/etc/default/limine`, run `limine-update` (enrolls config hash and signs
+  main Limine), leave the fallback `BOOTX64.EFI` unsigned unless its config
+  hash is also enrolled and kept updated (a signed fallback without an
+  enrolled hash bypasses Limine's config/file verification), enter firmware
+  Setup Mode by clearing Secure Boot keys (back up with `efi-readvar` first;
+  keep recovery USB), boot Linux, run `sbctl enroll-keys --microsoft`,
+  confirm `sbctl verify`/Limine signed, then reboot and enable Secure Boot in
+  firmware; verify `bootctl status`/`sbctl status` and test a reboot with
+  password/recovery handy. Enroll TPM2 afterwards (PCR 7 changes with Secure
+  Boot). See `/usr/share/doc/limine/USAGE.md` and `limine-entry-tool`
+  README. Delete when enabled and verified or if consciously abandoned.
 - PENDING(cachyos, optional): stale `scenefx-git`/`swayfx-git` AUR pair —
   AUR `scenefx-git` has been flagged out of date since 2026-08-28 and last
   modified 2025-06-24; its PKGBUILD still declares `r269`, `libwlroots-0.19.so`
   and `libscenefx-0.4.so` while upstream HEAD is `r349.40c7188`
-  (`libwlroots-0.20.so`, `libscenefx-0.5.so`). The installed package matches
-  that upstream HEAD, but a future paru rebuild would use the stale PKGBUILD
-  and reintroduce the `libdisplay-info` conflict. CachyOS repo now carries
-  `swayfx 0.6.2-1` (upstream 0.6.2 released 2026-12-19, based on Sway
-  1.12.0; upstream master is one PR ahead) and `scenefx 0.5-1.1` (upstream
-  0.5 released 2026-07-08; upstream master has commits after the 0.5 tag).
-  Recommended: `sudo pacman -S swayfx scenefx` (confirm the replacement of
-  the git pair with the maintained CachyOS packages; updates then arrive via
-  `pacman -Syu`). Keep `swayfx-git` only if you specifically want post-release
-  git commits and are willing to maintain a corrected local `scenefx-git`
-  PKGBUILD. Added 2026-12-20; updated 2026-12-30.
+  (`libwlroots-0.20.so`, `libscenefx-0.5.so`; 26 commits after the 0.5 tag).
+  The installed package matches that upstream HEAD, but a future paru rebuild
+  would use the stale PKGBUILD and reintroduce the `libdisplay-info` conflict.
+  CachyOS repo carries `swayfx 0.6.2-1` (upstream 0.6.2 released 2026-12-19,
+  based on Sway 1.12.0; upstream master is one PR ahead) and `scenefx 0.5-1.1`.
+  User decision 2026-12-30: use repo `swayfx` (replaces `swayfx-git`) but keep
+  newer `scenefx-git`. Install with `sudo pacman -S swayfx` (confirm replacing
+  `swayfx-git`; `scenefx-git` already provides `libscenefx-0.5.so` and stays).
+  Because the AUR `scenefx-git` PKGBUILD is stale, updating it via paru will
+  break; maintain a corrected local `scenefx-git` PKGBUILD (wlroots-0.20,
+  `provides=libscenefx-0.5.so=libscenefx-0.5.so-64`, conflicts `scenefx`) for
+  manual `makepkg -si` rebuilds, or switch to repo `scenefx` later if manual
+  maintenance is unwanted. Added 2026-12-20; updated 2026-12-30.
 - Audit 25 (fresh pass): `2026-12-20`; after the incident repairs
   (wrapper-target upgrades + `swayfx-git` rebuild), zero wrapper targets,
   `checkupdates`, AUR updates and orphans; no `.pacnew`/`.pacsave`, no
