@@ -116,14 +116,32 @@ place, each verified live (chrony with two NTS-authenticated sources — `^*`
 selection and advancing reference time confirmed over repeated checks,
 timesyncd disabled+masked, kmsconvt@tty1 active with getty@tty1 disabled and
 the OnFailure fallback kept, autovt repointed, run0 aliases live in `.zshrc`,
-chronyd/kmscon units enabled). The one remaining verification is the
-first-boot exercise of kmscon (Plymouth→kmscon handoff on tty1), which needs
-the pending reboot. For Ubuntu, this ledger is the deliverable: dbus-broker
+chronyd/kmscon units enabled). The first-boot exercise of kmscon completed on
+the 2026-12-27 11:14 reboot (`kmsconvt@tty1` started on tty1; see the
+verification bullet below; the visual Plymouth→kmscon handoff was not
+separately observed). For Ubuntu, this ledger is the deliverable: dbus-broker
 and PipeWire-audio are the actionable optional switches (with install,
 verify and undo commands above); kmscon is not applicable on 22.04; run0
 needs systemd 256+; chrony and the nftables-backed UFW are already Ubuntu's
 direction.
 
+- `2026-12-27` component-modernization boot verification (re-checked live
+  `2026-12-30`): the 11:14 reboot started `kmsconvt@tty1` at 11:14:33
+  (`using tty /dev/tty1`, DRM 2D backend on eDP-1, DejaVu Sans Mono 27),
+  `getty@tty1` stayed disabled/inactive with no tty1 race, and
+  `systemctl --failed` lists zero failed units. Live re-checks on 2026-12-30:
+  `chronyd` active and synchronized (`time.cloudflare.com`),
+  `systemd-timesyncd` masked+inactive, `kmsconvt@tty1` active+enabled,
+  `autovt@.service` and `autovt@tty1.service` -> `kmsconvt@.service`,
+  `ly@tty2` active, `dbus-broker` active for system and user buses,
+  `iptables v1.8.13 (nf_tables)`, `nftables v1.1.7`, `PulseAudio (on
+  PipeWire 1.6.12)`, `zlib-ng-compat 2.3.3`, `limine 12.12.0`, `run0` from
+  systemd 263, no cron daemon, `iwd 3.12` installed but inactive/disabled
+  (deliberate), and the timers `paccache`, `fstrim`, `btrfs-scrub@-`,
+  `snapper-cleanup`, `weekly-snapshot` (system) and `dotfiles-backup` (user)
+  are scheduled. The r/linux reference thread could not be re-fetched on
+  2026-12-30 (Reddit returned 403; PullPush/Arctic Shift mirrors had no
+  record), so the 2026-12-25 capture in this ledger remains the reference.
 - `2026-12-24` (CachyOS pull classification): pulled `9475d1c` — Ubuntu-only
   (Meteor Lake i915 RC6-hold service, `pavucontrol.ini`, `apply-root-pending.sh`
   and ledger classifications); no CachyOS deployment required. The RC6 freeze
