@@ -10,6 +10,7 @@ set -u
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/waybar-updates"
 STATE_FILE="$STATE_DIR/packages"
+SNAPSHOT_FILE="$STATE_DIR/snapshot"
 LOCK_FILE="$STATE_DIR/check.lock"
 NOTIFY_ICON="system-software-update"
 
@@ -33,6 +34,7 @@ flatpak_out="$tmpdir/flatpak.out"
 repo_count=0
 aur_count=0
 flatpak_count=0
+flatpak_available=0
 flatpak_state=""
 
 errors=()
@@ -71,6 +73,7 @@ fi
 
 # Flatpak is optional; absence is not an error.
 if command -v flatpak >/dev/null 2>&1; then
+    flatpak_available=1
     if flatpak remote-ls --updates --columns=application >"$flatpak_out" 2>"$tmpdir/flatpak.err"; then
         flatpak_count=$(grep -c . "$flatpak_out" 2>/dev/null || true)
     elif grep -qiE 'no remote refs|no remotes' "$tmpdir/flatpak.err" 2>/dev/null; then
@@ -131,6 +134,31 @@ if (( state_ok )); then
         fi
 
         cp -- "$state_file" "$STATE_FILE"
+    fi
+
+    # Snapshot for update-all.sh so clicking the widget can show the pending
+    # list and prompt for sudo immediately instead of re-running these checks.
+    devel_count=$(paru -Qmq 2>/dev/null | grep -Ec -- '-(git|cvs|svn|bzr|darcs|hg|fossil)$' || true)
+    checked_epoch=$(date +%s)
+    checked_local=$(date -d "@$checked_epoch" '+%Y-%m-%d %H:%M')
+    snapshot_tmp="$STATE_DIR/.snapshot.$$"
+    if {
+        printf 'version=1\n'
+        printf 'checked_epoch=%s\n' "$checked_epoch"
+        printf 'checked_local=%s\n' "$checked_local"
+        printf 'repo=%s\n' "$repo_count"
+        printf 'aur=%s\n' "$aur_count"
+        printf 'flatpak=%s\n' "$flatpak_count"
+        printf 'devel=%s\n' "$devel_count"
+        printf 'flatpak_available=%s\n' "$flatpak_available"
+        printf 'flatpak_state=%s\n' "$flatpak_state"
+        printf 'packages_begin\n'
+        cat -- "$state_file"
+        printf 'packages_end\n'
+    } >"$snapshot_tmp"; then
+        mv -f -- "$snapshot_tmp" "$SNAPSHOT_FILE" || rm -f -- "$snapshot_tmp"
+    else
+        rm -f -- "$snapshot_tmp"
     fi
 fi
 

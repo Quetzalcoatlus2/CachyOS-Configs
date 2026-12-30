@@ -50,23 +50,70 @@ pause_second() {
 ssid_raw_cache=
 ssid_json_cache=
 parent=$PPID
-while true; do
-    # Exit when the Waybar that started us is gone, so reloads do not
-    # leave loops behind (same idiom as netspeed.sh).
-    read -r stat < "/proc/$$/stat"
-    # shellcheck disable=SC2086 # intentional splitting of /proc/stat fields
-    set -- ${stat##*) }
-    [ "$2" = "$parent" ] || exit 0
+tick=0
 
-    iface=""
-    gw=""
-    while read -r r_iface r_dest r_gw r_flags _; do
-        if [[ "$r_dest" == "00000000" ]] && (( (16#$r_flags & 2) != 0 )); then
-            iface="$r_iface"
-            gw="$(( 16#${r_gw:6:2} )).$(( 16#${r_gw:4:2} )).$(( 16#${r_gw:2:2} )).$(( 16#${r_gw:0:2} ))"
-            break
-        fi
-    done < /proc/net/route
+# Load persisted metadata once, then keep it in memory. Re-reading the
+# NUL-delimited cache file every second accounted for most of the helper's
+# CPU, while the stored 15-second timestamp still controls live refreshes.
+meta_iface="" meta_time=0 meta_ip="" meta_cidr="" meta_ssid="" meta_chan=""
+meta_freq="" meta_band="" meta_rate="" meta_bssid=""
+if [[ -f "$META_FILE" ]]; then
+    if ! {
+        IFS= read -r -d '' meta_iface &&
+        IFS= read -r -d '' meta_time &&
+        IFS= read -r -d '' meta_ip &&
+        IFS= read -r -d '' meta_cidr &&
+        IFS= read -r -d '' meta_ssid &&
+        IFS= read -r -d '' meta_chan &&
+        IFS= read -r -d '' meta_freq &&
+        IFS= read -r -d '' meta_band &&
+        IFS= read -r -d '' meta_rate &&
+        IFS= read -r -d '' meta_bssid
+    } 2>/dev/null < "$META_FILE"; then
+        meta_iface="" meta_time=0 meta_ip="" meta_cidr="" meta_ssid=""
+        meta_chan="" meta_freq="" meta_band="" meta_rate="" meta_bssid=""
+    fi
+fi
+
+# Route contents change rarely; only re-parse /proc/net/route when the file
+# differs from the snapshot (still read every second so failover is immediate).
+route_cache=""
+route_iface=""
+route_gw=""
+state_loaded=0
+prev_iface="" prev_cs="" prev_rx=0 prev_tx=0
+last_iface=""
+iface_wireless=0
+
+while true; do
+    # Exit when the Waybar that started us is gone, so reloads do not leave
+    # loops behind. Reading /proc/$$/stat was ~0.2ms per tick; a builtin
+    # kill -0 is cheap, with the exact PPID check every 30 ticks.
+    (( ++tick ))
+    if (( tick == 1 || tick % 30 == 0 )); then
+        read -r stat < "/proc/$$/stat"
+        # shellcheck disable=SC2086 # intentional splitting of /proc/stat fields
+        set -- ${stat##*) }
+        [ "$2" = "$parent" ] || exit 0
+    else
+        kill -0 "$parent" 2>/dev/null || exit 0
+    fi
+
+    IFS= read -r -d '' route_data < /proc/net/route || true
+    if [[ "$route_data" != "$route_cache" ]]; then
+        route_cache="$route_data"
+        route_iface=""
+        route_gw=""
+        while read -r r_iface r_dest r_gw r_flags _; do
+            if [[ "$r_dest" == "00000000" ]] && (( (16#$r_flags & 2) != 0 )); then
+                route_iface="$r_iface"
+                route_gw="$(( 16#${r_gw:6:2} )).$(( 16#${r_gw:4:2} )).$(( 16#${r_gw:2:2} )).$(( 16#${r_gw:0:2} ))"
+                break
+            fi
+        done <<< "$route_data"
+    fi
+    iface="$route_iface"
+    gw="$route_gw"
 
     if [[ -z "$iface" ]]; then
         # No default route.  Pick a physical, carrier-up interface instead of the
@@ -91,6 +138,16 @@ while true; do
         continue
     fi
 
+    if [[ "$iface" != "$last_iface" ]]; then
+        if [[ -d "/sys/class/net/$iface/wireless" ]]; then
+            iface_wireless=1
+        else
+            iface_wireless=0
+        fi
+        last_iface="$iface"
+    fi
+    iface_sys="/sys/class/net/$iface"
+
     read -r up_str _ < /proc/uptime
     now_cs="${up_str/./}"
     now_sec="${up_str%.*}"
@@ -103,31 +160,15 @@ while true; do
     band=""
     rate=""
     bssid=""
-    if [[ -f "$META_FILE" ]]; then
-        m_iface="" m_time=0 m_ip="" m_cidr="" m_ssid="" m_chan="" m_freq="" m_band="" m_rate="" m_bssid=""
-        if {
-            IFS= read -r -d '' m_iface &&
-            IFS= read -r -d '' m_time &&
-            IFS= read -r -d '' m_ip &&
-            IFS= read -r -d '' m_cidr &&
-            IFS= read -r -d '' m_ssid &&
-            IFS= read -r -d '' m_chan &&
-            IFS= read -r -d '' m_freq &&
-            IFS= read -r -d '' m_band &&
-            IFS= read -r -d '' m_rate &&
-            IFS= read -r -d '' m_bssid
-        } 2>/dev/null < "$META_FILE"; then
-            if [[ "$m_iface" == "$iface" ]] && (( now_sec - m_time < 15 )) && [[ -n "$m_ip" ]]; then
-                ip_addr="$m_ip"
-                cidr="$m_cidr"
-                ssid="$m_ssid"
-                chan="$m_chan"
-                freq="$m_freq"
-                band="$m_band"
-                rate="$m_rate"
-                bssid="$m_bssid"
-            fi
-        fi
+    if [[ "$meta_iface" == "$iface" ]] && (( now_sec - meta_time < 15 )) && [[ -n "$meta_ip" ]]; then
+        ip_addr="$meta_ip"
+        cidr="$meta_cidr"
+        ssid="$meta_ssid"
+        chan="$meta_chan"
+        freq="$meta_freq"
+        band="$meta_band"
+        rate="$meta_rate"
+        bssid="$meta_bssid"
     fi
 
     if [[ -z "$ip_addr" ]]; then
@@ -139,7 +180,7 @@ while true; do
             fi
         done < <(ip -4 -o addr show dev "$iface" 2>/dev/null)
 
-        if [[ -d "/sys/class/net/$iface/wireless" ]]; then
+        if (( iface_wireless )); then
             link_info=$(iw dev "$iface" link 2>/dev/null)
             link_ssid=""
             link_freq=""
@@ -206,6 +247,16 @@ while true; do
         fi
         # Keep the raw value in the metadata cache so quotes, backslashes,
         # pipes and newlines never corrupt cached fields; escape only for JSON.
+        meta_iface="$iface"
+        meta_time="$now_sec"
+        meta_ip="$ip_addr"
+        meta_cidr="$cidr"
+        meta_ssid="$ssid"
+        meta_chan="$chan"
+        meta_freq="$freq"
+        meta_band="$band"
+        meta_rate="$rate"
+        meta_bssid="$bssid"
         printf "%s\0" "$iface" "$now_sec" "$ip_addr" "$cidr" "$ssid" "$chan" "$freq" "$band" "$rate" "$bssid" > "$META_FILE"
     fi
 
@@ -222,19 +273,26 @@ while true; do
         continue
     fi
 
-    read -r rx_bytes < "/sys/class/net/$iface/statistics/rx_bytes"
-    read -r tx_bytes < "/sys/class/net/$iface/statistics/tx_bytes"
+    read -r rx_bytes < "$iface_sys/statistics/rx_bytes"
+    read -r tx_bytes < "$iface_sys/statistics/tx_bytes"
     down_rate=0
     up_rate=0
 
-    if [[ -f "$STATE_FILE" ]]; then
-        read -r p_iface p_cs p_rx p_tx < "$STATE_FILE"
-        p_cs="${p_cs//./}"; dt_cs=$(( now_cs - p_cs ))
-        if [[ "$p_iface" == "$iface" ]] && (( dt_cs > 0 )); then
-            (( rx_bytes >= p_rx )) && down_rate=$(( (rx_bytes - p_rx) * 100 / dt_cs ))
-            (( tx_bytes >= p_tx )) && up_rate=$(( (tx_bytes - p_tx) * 100 / dt_cs ))
+    if (( ! state_loaded )); then
+        state_loaded=1
+        if [[ -f "$STATE_FILE" ]]; then
+            read -r prev_iface prev_cs prev_rx prev_tx < "$STATE_FILE" || true
         fi
     fi
+    p_cs="${prev_cs//./}"; dt_cs=$(( now_cs - p_cs ))
+    if [[ "$prev_iface" == "$iface" ]] && (( dt_cs > 0 )); then
+        (( rx_bytes >= prev_rx )) && down_rate=$(( (rx_bytes - prev_rx) * 100 / dt_cs ))
+        (( tx_bytes >= prev_tx )) && up_rate=$(( (tx_bytes - prev_tx) * 100 / dt_cs ))
+    fi
+    prev_iface="$iface"
+    prev_cs="$now_cs"
+    prev_rx="$rx_bytes"
+    prev_tx="$tx_bytes"
     printf "%s %s %s %s\n" "$iface" "$now_cs" "$rx_bytes" "$tx_bytes" > "$STATE_FILE"
 
     down_str=""
@@ -242,7 +300,7 @@ while true; do
     format_rate down_str "$down_rate"
     format_rate up_str "$up_rate"
 
-    if [[ -d "/sys/class/net/$iface/wireless" ]]; then
+    if (( iface_wireless )); then
         signal=0
         level=""
         while read -r w_iface _ w_link w_level _; do
@@ -269,7 +327,7 @@ while true; do
     fi
 
     tooltip="${net_icon} Network Interface Status:\\n•Device: ${iface}"
-    if [[ -d "/sys/class/net/$iface/wireless" ]]; then
+    if (( iface_wireless )); then
         tooltip+="\\n•Connection: ${ssid_json}"
         [[ -n "$bssid" ]] && tooltip+="\\n•Access Point: ${bssid}"
         [[ -n "$band" ]] && tooltip+="\\n•Band: ${band} (channel ${chan}, ${freq} MHz)"
@@ -277,7 +335,7 @@ while true; do
         [[ -n "$rate" ]] && tooltip+="\\n•Link Rate: ${rate}"
     else
         speed=""
-        [[ -r "/sys/class/net/$iface/speed" ]] && read -r speed < "/sys/class/net/$iface/speed"
+        [[ -r "$iface_sys/speed" ]] && read -r speed < "$iface_sys/speed"
         if [[ "$speed" =~ ^[0-9]+$ ]] && (( speed > 0 )); then
             tooltip+="\\n•Link Speed: ${speed} Mbit/s"
         fi

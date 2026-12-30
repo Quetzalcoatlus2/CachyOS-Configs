@@ -135,17 +135,27 @@ else
     DIFF_COLOR=0
 fi
 
-# Globals filled by collect_counts.
+# Cache written by check-updates.sh on every successful check.
+SNAPSHOT_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/waybar-updates/snapshot"
+
+# Globals filled by collect_counts or load_cached_counts.
 C_REPO=0
 C_AUR=0
 C_FLATPAK=0
 C_DEVEL=0
+C_DEVEL_KNOWN=0
 C_TOTAL=0
 C_ERRORS=()
 C_WARNINGS=()
+C_PACKAGES=()
+C_CHECKED_LOCAL=""
+C_CHECKED_AGE=""
+C_CACHE_AGE=0
 FLATPAK_AVAILABLE=0
 
 # Result globals.
+INIT_AVAILABLE=0
+INIT_FROM_CACHE=0
 INIT_REPO=0
 INIT_AUR=0
 INIT_FLATPAK=0
@@ -178,6 +188,9 @@ check_other_updaters() {
             # checkupdates uses its own temporary pacman database; do not
             # mistake its short-lived pacman child for a system updater.
             [[ $name == pacman && $line == *checkup-db* ]] && continue
+            # check-updates.sh runs these read-only paru queries hourly; they
+            # hold no package lock and must not block clicking the widget.
+            [[ $name == paru && ( $line == *" paru -Qum" || $line == *" paru -Qmq" ) ]] && continue
             err "Another updater is running: $line"
             found=1
         done < <(pgrep -a -x "$name" 2>/dev/null || true)
@@ -194,9 +207,14 @@ collect_counts() {
     C_AUR=0
     C_FLATPAK=0
     C_DEVEL=0
+    C_DEVEL_KNOWN=1
     C_TOTAL=0
     C_ERRORS=()
     C_WARNINGS=()
+    C_PACKAGES=()
+    C_CHECKED_LOCAL=""
+    C_CHECKED_AGE=""
+    C_CACHE_AGE=0
     FLATPAK_AVAILABLE=0
 
     CHECKUPDATES_DB="$dir/checkup-db" checkupdates >"$dir/repo.out" 2>"$dir/repo.err"
@@ -242,9 +260,121 @@ collect_counts() {
     C_TOTAL=$((C_REPO + C_AUR + C_FLATPAK))
 }
 
+format_age() {
+    local age=$1
+    if (( age < 60 )); then
+        printf '%ds ago' "$age"
+    elif (( age < 3600 )); then
+        printf '%dm ago' "$((age / 60))"
+    elif (( age < 86400 )); then
+        printf '%dh %dm ago' "$((age / 3600))" "$(((age % 3600) / 60))"
+    else
+        printf '%dd ago' "$((age / 86400))"
+    fi
+}
+
+load_cached_counts() {
+    local line value version="" seen_begin=0 seen_end=0
+    local checked_epoch="" checked_local="" repo="" aur="" flatpak="" devel=""
+    local flatpak_available=""
+    local -a packages=()
+
+    C_REPO=0
+    C_AUR=0
+    C_FLATPAK=0
+    C_DEVEL=0
+    C_DEVEL_KNOWN=0
+    C_TOTAL=0
+    C_ERRORS=()
+    C_WARNINGS=()
+    C_PACKAGES=()
+    C_CHECKED_LOCAL=""
+    C_CHECKED_AGE=""
+    C_CACHE_AGE=0
+    FLATPAK_AVAILABLE=0
+
+    [[ -f $SNAPSHOT_FILE && -r $SNAPSHOT_FILE ]] || return 1
+
+    while IFS= read -r line || [[ -n $line ]]; do
+        if (( seen_begin )); then
+            if [[ $line == packages_end ]]; then
+                seen_end=1
+                break
+            fi
+            [[ -n $line ]] && packages+=("$line")
+            continue
+        fi
+        case $line in
+            version=*) version=${line#version=} ;;
+            checked_epoch=*) checked_epoch=${line#checked_epoch=} ;;
+            checked_local=*) checked_local=${line#checked_local=} ;;
+            repo=*) repo=${line#repo=} ;;
+            aur=*) aur=${line#aur=} ;;
+            flatpak=*) flatpak=${line#flatpak=} ;;
+            devel=*) devel=${line#devel=} ;;
+            flatpak_available=*) flatpak_available=${line#flatpak_available=} ;;
+            flatpak_state=*) ;;
+            packages_begin) seen_begin=1 ;;
+            *) return 1 ;;
+        esac
+    done <"$SNAPSHOT_FILE"
+
+    [[ $version == 1 ]] || return 1
+    (( seen_begin && seen_end )) || return 1
+    for value in "$checked_epoch" "$repo" "$aur" "$flatpak" "$devel" "$flatpak_available"; do
+        [[ $value =~ ^[0-9]+$ ]] || return 1
+    done
+    (( flatpak_available == 0 || flatpak_available == 1 )) || return 1
+    [[ -n $checked_local ]] || return 1
+    [[ $checked_local != *[$'\n\r\e']* ]] || return 1
+
+    C_REPO=$repo
+    C_AUR=$aur
+    C_FLATPAK=$flatpak
+    C_DEVEL=$devel
+    C_DEVEL_KNOWN=1
+    C_TOTAL=$((C_REPO + C_AUR + C_FLATPAK))
+    C_PACKAGES=("${packages[@]}")
+    C_CHECKED_LOCAL=$checked_local
+    FLATPAK_AVAILABLE=$flatpak_available
+
+    local now age
+    now=$(date +%s)
+    age=$((now - checked_epoch))
+    (( age < 0 )) && age=0
+    C_CACHE_AGE=$age
+    C_CHECKED_AGE=$(format_age "$age")
+    return 0
+}
+
+print_pending_packages() {
+    local line
+    local -a repo=() aur=() flatpak=()
+    for line in "${C_PACKAGES[@]}"; do
+        case $line in
+            '[repo] '*) repo+=("${line#\[repo\] }") ;;
+            '[aur] '*) aur+=("${line#\[aur\] }") ;;
+            '[flatpak] '*) flatpak+=("${line#\[flatpak\] }") ;;
+        esac
+    done
+    printf '\n'
+    if (( ${#repo[@]} > 0 )); then
+        printf '  Repository (%d):\n' "${#repo[@]}"
+        printf '    %s\n' "${repo[@]}"
+    fi
+    if (( ${#aur[@]} > 0 )); then
+        printf '  AUR (%d):\n' "${#aur[@]}"
+        printf '    %s\n' "${aur[@]}"
+    fi
+    if (( ${#flatpak[@]} > 0 )); then
+        printf '  Flatpak (%d):\n' "${#flatpak[@]}"
+        printf '    %s\n' "${flatpak[@]}"
+    fi
+}
+
 print_counts() {
     printf '  %-24s %s\n' "Repository updates" "$C_REPO"
-    if (( C_DEVEL > 0 )); then
+    if (( C_DEVEL_KNOWN && C_DEVEL > 0 )); then
         printf '  %-24s %s (%s devel package(s) tracked; checked during upgrade)\n' \
             "AUR updates" "$C_AUR" "$C_DEVEL"
     else
@@ -256,6 +386,13 @@ print_counts() {
         printf '  %-24s %s\n' "Flatpak" "not installed (optional)"
     fi
     printf '  %-24s %s\n' "Total" "$C_TOTAL"
+    if [[ -n $C_CHECKED_LOCAL ]]; then
+        printf '  %-24s %s (%s)\n' "Last checked" "$C_CHECKED_LOCAL" "$C_CHECKED_AGE"
+    fi
+
+    if (( ${#C_PACKAGES[@]} > 0 )); then
+        print_pending_packages
+    fi
 
     for message in "${C_WARNINGS[@]}"; do
         warn "$message"
@@ -963,8 +1100,14 @@ print_summary() {
     (( DRY_RUN )) && warn "DRY RUN: no packages, files, services or timers were changed."
 
     printf '  %-28s %s\n' "Upgrade" "$UPGRADE_STATUS"
-    printf '  %-28s %s\n' "Updates at start" \
-        "$INIT_TOTAL ($INIT_REPO repository, $INIT_AUR AUR, $INIT_FLATPAK Flatpak)"
+    if (( INIT_AVAILABLE )); then
+        local start_suffix=""
+        (( INIT_FROM_CACHE )) && start_suffix=" (cached)"
+        printf '  %-28s %s\n' "Updates at start" \
+            "$INIT_TOTAL ($INIT_REPO repository, $INIT_AUR AUR, $INIT_FLATPAK Flatpak)$start_suffix"
+    else
+        printf '  %-28s %s\n' "Updates at start" "not cached (Paru showed live plan)"
+    fi
     printf '  %-28s %s\n' "Updates after" \
         "$FINAL_TOTAL ($FINAL_REPO repository, $FINAL_AUR AUR, $FINAL_FLATPAK Flatpak)"
     printf '  %-28s %s\n' "Orphans" "$ORPHAN_STATUS"
@@ -1004,12 +1147,26 @@ main() {
     ok "No other updater is running."
 
     section "Available updates"
-    collect_counts "$WORKDIR/initial"
-    INIT_REPO=$C_REPO
-    INIT_AUR=$C_AUR
-    INIT_FLATPAK=$C_FLATPAK
-    INIT_TOTAL=$C_TOTAL
-    print_counts
+    if (( DRY_RUN )); then
+        collect_counts "$WORKDIR/initial"
+        INIT_AVAILABLE=1
+    elif load_cached_counts; then
+        INIT_AVAILABLE=1
+        INIT_FROM_CACHE=1
+        if (( C_CACHE_AGE > 7200 )); then
+            warn "The cached list is $(format_age "$C_CACHE_AGE"); Paru will refresh repositories after authentication."
+        fi
+    else
+        INIT_AVAILABLE=0
+        warn "No cached update list is available yet; Paru will show the live upgrade plan after authentication."
+    fi
+    if (( INIT_AVAILABLE )); then
+        INIT_REPO=$C_REPO
+        INIT_AUR=$C_AUR
+        INIT_FLATPAK=$C_FLATPAK
+        INIT_TOTAL=$C_TOTAL
+        print_counts
+    fi
 
     section "Arch news"
     info "Paru will show any unread Arch news before the upgrade (NewsOnUpgrade)."
