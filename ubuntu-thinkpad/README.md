@@ -504,10 +504,22 @@ direction.
   pass. Also collected the current live qBittorrent window layout. Ubuntu
   action: the deploy PENDING below; Sway helpers and `sway-displaylink` take
   effect on the next session/login.
+- `2026-12-30` (CachyOS memory-tuning classification): `53f4536` is
+  CachyOS-only — `system/etc/tmpfiles.d/99-memory-tuning.conf` sets THP
+  `madvise` and enables KSM, `systemd-oomd` was enabled and verified active,
+  and the root `README.md` records the audit. KSM is documented as inert for
+  browser/Electron workloads (no process marks VMAs `MADV_MERGEABLE`;
+  `full_scans` stays 0 while ksmd sleeps at 0% CPU) and is kept for opt-in
+  workloads such as QEMU/KVM. After the owner closed the ~3 GiB Brave renderer
+  tab, CachyOS available memory rose from 0.66 GiB to ~2.7 GiB, memory PSI
+  fell to 0.00, and zram data dropped from 2.7 GiB to 1.4 GiB. No Ubuntu
+  deployment required.
 - PENDING(ubuntu): **deploy the 2026-12-29 script fixes** — from the repository
   root install the changed user files:
   `install -m 0755 ubuntu-thinkpad/.local/bin/sway-displaylink "$HOME/.local/bin/sway-displaylink"`,
   `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/netspeed.sh "$HOME/.config/waybar/scripts/netspeed.sh"`,
+  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/audio-output.sh "$HOME/.config/waybar/scripts/audio-output.sh"`,
+  `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/notifications.sh "$HOME/.config/waybar/scripts/notifications.sh"`,
   `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/sway-browser-fullscreen.sh "$HOME/.config/waybar/scripts/sway-browser-fullscreen.sh"`,
   `install -m 0755 ubuntu-thinkpad/.config/waybar/scripts/update-all.sh "$HOME/.config/waybar/scripts/update-all.sh"`,
   `install -m 0755 ubuntu-thinkpad/.config/sway/scripts/battery-full-notify.sh "$HOME/.config/sway/scripts/battery-full-notify.sh"`,
@@ -528,8 +540,13 @@ direction.
   `dbus-monitor`'s pipe and writes the event FIFO), `systemd-inhibit --list`
   shows `sway-media-idle` while playback is active and clears it when stopped,
   and `timeout 2 "$HOME/.config/waybar/scripts/netspeed.sh" | head -n 1 | python3 -m json.tool >/dev/null`
-  exits 0 (valid JSON). Added 2026-12-29; updated for the grep filter the same
-  day.
+  exits 0 (valid JSON). Verify `pgrep -af 'waybar/scripts/audio-output.sh'`
+  shows one persistent emitter with a `pactl subscribe` child and
+  `pgrep -af 'waybar/scripts/notifications.sh'` shows one persistent emitter
+  with a `dbus-monitor` child (both shared emitters also gained self-pipe
+  fallback waits in `822c5d3`, so they no longer fork `sleep` when a watcher
+  exits). Added 2026-12-29; updated for the grep filter the same day and for
+  the shared emitter installs on 2026-12-30.
 - `2026-12-20` (second pass): Waybar performance/parity pass. Shared
   `audio-output.sh` is now a continuous emitter: initial JSON line, updates
   on `pactl subscribe` sink/card/server events (description/port changes
