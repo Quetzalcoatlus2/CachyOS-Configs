@@ -944,10 +944,21 @@ direction.
   2026-12-10.
 - CachyOS audit deploys completed: `2026-12-10`; the LLMNR-off and journald-cap drop-ins were installed via polkit and verified (`resolvectl llmnr` reports Global: no; journal at 49.5M under the new cap). Root Micro files and the Snapper config were hash-verified identical to the repository (all Snapper cleanup keys remain "no"). `/boot/limine.conf` was inspected and intentionally left untracked — limine-snapper-sync regenerates it with 200 snapshot entries on every transaction (369 KB), so its durable settings are recorded in `../README.md` instead of versioning the generated file.
 - PENDING(cachyos, optional): enroll TPM2 unlock for the LUKS volume —
-  confirm the partition with `lsblk -f` (the `crypto_LUKS` device), then
-  `sudo systemd-cryptenroll --tpm2-device=auto <device>`. The password slot
-  remains as fallback if PCRs change across firmware/kernel updates; test
-  the unlock at a reboot with the password ready. Added 2026-12-10.
+  the device is `/dev/nvme0n1p2` (`lsblk -f` crypto_LUKS). **Do not run a bare
+  `--tpm2-device=auto`:** in systemd 263 `--tpm2-pcrs=` defaults to empty
+  (no PCR binding) and `--tpm2-with-pin` defaults to no, so anyone with the
+  laptop could unseal the drive from arbitrary boot media. With Secure Boot
+  currently disabled, prefer TPM2 + PIN + PCR 7:
+  `sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7
+  --tpm2-with-pin=yes /dev/nvme0n1p2` (enter the current LUKS passphrase,
+  then set a TPM PIN; the existing passphrase slot remains as fallback if
+  PCRs change across firmware/kernel updates). If a bare TPM2 token was
+  already enrolled, remove it first with `sudo systemd-cryptenroll
+  --wipe-slot=tpm2 /dev/nvme0n1p2` and verify with `sudo cryptsetup
+  luksDump /dev/nvme0n1p2`. Test the unlock at a reboot with the passphrase
+  ready. Secure Boot with signed Limine and enrolled config/BLAKE2B hashes is
+  the stronger long-term option (see `/usr/share/doc/limine/USAGE.md`).
+  Added 2026-12-10; corrected 2026-12-30 after the safety review.
 - Audit 7: `2026-12-10`; hibernate chain verified intact without rebooting
   (12G swapfile, `map-swapfile` resume offset 3337964 matches the kernel
   cmdline exactly) and the last Btrfs scrub finished clean. Limine
@@ -1227,19 +1238,21 @@ direction.
   Limine/CachyOS documentation, not a blind toggle; a botched enrollment
   can lock the machine out of boot. LUKS at rest is unaffected either
   way. Delete when enabled or consciously accepted as-is.
-- PENDING(cachyos, optional): if `scenefx-git` is ever explicitly rebuilt
-  via Shelly/paru, the stale AUR PKGBUILD (declares `libwlroots-0.19.so` /
-  `libscenefx-0.4.so` while upstream master builds `libscenefx-0.5.so`
-  against wlroots 0.20) will reintroduce the `libdisplay-info` conflict.
-  Either switch to the maintained repo packages (`sudo pacman -S swayfx
-  scenefx`, which replaces the git pair) or patch the PKGBUILD depends to
-  `libwlroots-0.20.so` and provides to `libscenefx-0.5.so=libscenefx-0.5.so-64`.
-  Added 2026-12-20 after repairing the installed package metadata. Note:
-  `swayfx-git` was rebuilt 2026-12-20 against `wlroots0.20 0.20.3-2` /
-  `libdisplay-info 0.4.0-1` (upstream HEAD r7167.4bc2e5f8-1, linking
-  `libdisplay-info.so.4`); the AUR `scenefx-git` PKGBUILD is still stale
-  upstream (`r269`, wlroots 0.19), while the repo carries `swayfx 0.6.1-2`
-  + `scenefx 0.5-1.1`.
+- PENDING(cachyos, optional): stale `scenefx-git`/`swayfx-git` AUR pair —
+  AUR `scenefx-git` has been flagged out of date since 2026-08-28 and last
+  modified 2025-06-24; its PKGBUILD still declares `r269`, `libwlroots-0.19.so`
+  and `libscenefx-0.4.so` while upstream HEAD is `r349.40c7188`
+  (`libwlroots-0.20.so`, `libscenefx-0.5.so`). The installed package matches
+  that upstream HEAD, but a future paru rebuild would use the stale PKGBUILD
+  and reintroduce the `libdisplay-info` conflict. CachyOS repo now carries
+  `swayfx 0.6.2-1` (upstream 0.6.2 released 2026-12-19, based on Sway
+  1.12.0; upstream master is one PR ahead) and `scenefx 0.5-1.1` (upstream
+  0.5 released 2026-07-08; upstream master has commits after the 0.5 tag).
+  Recommended: `sudo pacman -S swayfx scenefx` (confirm the replacement of
+  the git pair with the maintained CachyOS packages; updates then arrive via
+  `pacman -Syu`). Keep `swayfx-git` only if you specifically want post-release
+  git commits and are willing to maintain a corrected local `scenefx-git`
+  PKGBUILD. Added 2026-12-20; updated 2026-12-30.
 - Audit 25 (fresh pass): `2026-12-20`; after the incident repairs
   (wrapper-target upgrades + `swayfx-git` rebuild), zero wrapper targets,
   `checkupdates`, AUR updates and orphans; no `.pacnew`/`.pacsave`, no
