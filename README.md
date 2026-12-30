@@ -811,3 +811,33 @@ ShellCheck, `zsh -n`, both Python suites (16 + 20) and `sync.sh check` pass
 (124/124 non-root live files match; the four root-only files remain
 UNVERIFIED without sudo). Ubuntu has its own `.zshrc` and `netspeed.sh`; this
 pass requires no Ubuntu deployment.
+
+Waybar update widget fast-click pass 2026-12-30: clicking the updates widget
+used to stall after the "Available updates" heading because `update-all.sh`
+re-ran `checkupdates` (~1.1 s), `paru -Qum` (~1.4 s), `paru -Qmq` (~0.8 s)
+and `flatpak remote-ls --updates` (~0.25 s) before reaching `auth_sudo`
+(~3.5 s of live checks before the sudo prompt, plus the fastfetch banner).
+`check-updates.sh` now writes an atomic snapshot
+(`~/.local/state/waybar-updates/snapshot`) after each successful check with
+the timestamp, repository/AUR/Flatpak/devel counts, Flatpak availability and
+the prefixed pending package lines; it also records the installed devel
+package count via `paru -Qmq`. Normal `update-all.sh` runs load that snapshot,
+immediately print counts, last-checked age and grouped Repository/AUR/Flatpak
+package lines, and prompt for sudo before any network query. A missing or
+malformed snapshot falls back to an immediate sudo prompt with an honest
+"not cached" note and lets Paru show the live upgrade plan; snapshots older
+than 2 hours warn but remain usable. Existing package-state change detection
+and notifications are unchanged, and failed checks keep the previous
+snapshot. `--dry-run` and the post-upgrade count check remain live.
+`check_other_updaters` ignores the checker's read-only `paru -Qum`/`paru -Qmq`
+queries so an hourly check cannot block a click. Mocked tests covered the
+cached list, missing/malformed/stale fallbacks, no pre-sudo live checks,
+dry-run behavior, snapshot preservation on failure and notifications; the
+live click path with a stub sudo reached `auth_sudo` in 0.157 s without the
+banner (0.074 s in the isolated fixture). Both CachyOS scripts were deployed
+with backup
+`~/.local/state/cachyos-config-backups/20261230-124356-qaTDVJ`; the real
+checker ran (4.15 s, 0 updates, snapshot created) and Waybar's update
+indicator was refreshed. ShellCheck, `bash -n`, both Python suites (16 + 20),
+`sync.sh validate` and `sync.sh check` pass. Ubuntu has its own
+`update-all.sh` and `updates.sh`; no Ubuntu deployment is required.

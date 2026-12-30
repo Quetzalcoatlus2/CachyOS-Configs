@@ -530,6 +530,20 @@ direction.
   `~/.local/state/cachyos-config-backups/20261230-122656-JuGHYe66`, Waybar
   reloaded, `sync.sh check` green. Ubuntu uses its own `.zshrc` and
   `netspeed.sh`, so no Ubuntu deployment or new PENDING item is required.
+- `2026-12-30` (CachyOS update-widget fast click): CachyOS-only
+  `home/.config/waybar/scripts/check-updates.sh` now writes an atomic snapshot
+  (`~/.local/state/waybar-updates/snapshot`) with timestamp,
+  repository/AUR/Flatpak/devel counts, Flatpak availability and pending
+  package list; `update-all.sh` renders it immediately and prompts for sudo
+  before any network queries (~3.5 s of `checkupdates`/`paru`/`flatpak`
+  checks previously ran before the prompt). Missing or malformed snapshots
+  still prompt immediately and let Paru show the live plan; snapshots older
+  than 2 hours warn; `--dry-run` and post-upgrade counts stay live, and
+  notification/package-state behavior is unchanged. Deployed with backup
+  `~/.local/state/cachyos-config-backups/20261230-124356-qaTDVJ`, the real
+  checker created the snapshot, and `sync.sh check` is green. Ubuntu has its
+  own `update-all.sh` and `updates.sh`, so no Ubuntu deployment or PENDING
+  item is required.
 - PENDING(ubuntu): **deploy the 2026-12-29 script fixes** — from the repository
   root install the changed user files:
   `install -m 0755 ubuntu-thinkpad/.local/bin/sway-displaylink "$HOME/.local/bin/sway-displaylink"`,
