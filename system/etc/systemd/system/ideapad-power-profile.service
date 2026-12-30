@@ -1,13 +1,15 @@
 [Unit]
 Description=Apply IdeaPad AC/battery power profile
-# power-profiles-daemon is D-Bus activated.  Ordering this unit after it while
-# also installing into multi-user.target created an ordering cycle at boot and
-# made PPD's activation fail; the powerprofilesctl call below activates it on
-# demand instead.
+# power-profiles-daemon is ordered after multi-user.target.  As Type=oneshot,
+# this unit wanted by multi-user.target made boot wait ~25 s for the
+# powerprofilesctl call below while PPD's D-Bus activation waited for
+# multi-user.target: a startup deadlock.  Type=exec finishes this unit's start
+# job once the script is executed, so multi-user and PPD can finish starting
+# while the script waits for PPD and applies the profile.
 After=dbus.service
 
 [Service]
-Type=oneshot
+Type=exec
 ExecStart=/usr/local/bin/ideapad-power-profile.sh
 
 [Install]

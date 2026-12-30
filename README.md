@@ -50,7 +50,7 @@ Paccache keeps three versions per package while protecting files modified within
 
 `cachyos-rate-mirrors.service` retries a failed run after 30 seconds, up to ten attempts in ten minutes. Its timer can fire immediately after resume, when NetworkManager reports the link online before DNS resolution is ready; previously that transient failure left the mirror lists unchanged until the next ten-day timer elapse.
 
-The weekly snapshot service now fails when `snapper` cannot create the snapshot; previously the unit still reported success and an empty backup looked healthy. The NVMe scheduler rule writes only to whole block devices, so the controller and partitions no longer produce udev errors at boot. The IdeaPad power-profile service no longer orders itself after the D-Bus-activated `power-profiles-daemon.service`; that ordering formed a boot cycle and could leave PPD unactivated. The service activates PPD on demand through `powerprofilesctl`.
+The weekly snapshot service now fails when `snapper` cannot create the snapshot; previously the unit still reported success and an empty backup looked healthy. The NVMe scheduler rule writes only to whole block devices, so the controller and partitions no longer produce udev errors at boot. The IdeaPad power-profile service is `Type=exec`, so its `multi-user.target` start job finishes as soon as the script is executed; the script then waits for the D-Bus-activated `power-profiles-daemon.service` (which is ordered after `multi-user.target`) and applies the profile. With `Type=oneshot`, boot waited ~25 seconds for `powerprofilesctl` while PPD's activation waited for `multi-user.target`, delaying the graphical target until the D-Bus timeout. The unit no longer orders itself after PPD, which had formed an ordering cycle and could leave PPD unactivated.
 
 ## Desktop activation
 
@@ -223,6 +223,8 @@ no failed units, no coredumps, no orphan packages, and all tracked tests
 passing (16 battery-sleep + 9 update tests). Boot is firmware/initrd-bound
 (userspace graphical target in 5.4 s) and the top-blame services are the
 background mirror/keyring refreshes, so no boot change is pending.
+(Superseded 2026-12-30: the next boot showed a ~25 s IdeaPad power-profile
+deadlock; see the 2026-12-30 boot-ordering note at the end of this file.)
 
 Safe cleanups were done on 2026-12-10 with the user's approval: the paru
 clone cache (19 GB of AUR build trees) and Shelly's firefox-nightly download
