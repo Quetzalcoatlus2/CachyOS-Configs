@@ -25,7 +25,7 @@ Deploy backs up each overwritten file under the printed private state directory 
 
 `check` also runs a live-drift comparison: it hashes this host's deployed files against the repository, lists any that differ or are missing live (root-only files are reported as UNVERIFIED, not drift), and prints the cross-host PENDING items from the Ubuntu ledger. Drift fails the check; deploy is not gated on it. Use `SYNC_HOST=cachyos|ubuntu` to override host detection from `/etc/os-release`.
 
-Pushes and pull requests are validated by GitHub Actions (`.github/workflows/check.yml`): an Arch container (the configs need Sway >= 1.10 for `bindgesture`) runs `SYNC_HOST=ci bash sync.sh check` — live-drift comparison skipped, as CI has no live host — plus ShellCheck over all `.sh` files and both unit-test suites. Container quirks handled in the workflow: `SYNC_ALLOW_ROOT=1` (steps run as root), a scratch `XDG_RUNTIME_DIR`, and `WLR_BACKENDS=headless` so `sway --validate` works without a seat. The first CI runs failed on each container quirk in turn (root guard, dubious ownership, missing diffutils/python, sway file-cap EPERM fixed via `setcap -r`); the workflow now passes end-to-end.
+Pushes and pull requests are validated by GitHub Actions (`.github/workflows/check.yml`): an Arch container (the configs need Sway >= 1.10 for `bindgesture`) runs `SYNC_HOST=ci bash sync.sh check` — live-drift comparison skipped, as CI has no live host — plus ShellCheck over all `.sh` files and all three unit-test suites (16 battery-sleep, 20 Ubuntu update, 7 CachyOS Waybar update). The CachyOS Waybar suite runs as an unprivileged user when the container executes as root, matching the real sudo path. Container quirks handled in the workflow: `SYNC_ALLOW_ROOT=1` (steps run as root), a scratch `XDG_RUNTIME_DIR`, and `WLR_BACKENDS=headless` so `sway --validate` works without a seat. The first CI runs failed on each container quirk in turn (root guard, dubious ownership, missing diffutils/python, sway file-cap EPERM fixed via `setcap -r`); the workflow now passes end-to-end.
 
 ## Agent coordination (CachyOS <-> Ubuntu ThinkPad)
 
@@ -830,11 +830,13 @@ than 2 hours warn but remain usable. Existing package-state change detection
 and notifications are unchanged, and failed checks keep the previous
 snapshot. `--dry-run` and the post-upgrade count check remain live.
 `check_other_updaters` ignores the checker's read-only `paru -Qum`/`paru -Qmq`
-queries so an hourly check cannot block a click. Mocked tests covered the
-cached list, missing/malformed/stale fallbacks, no pre-sudo live checks,
-dry-run behavior, snapshot preservation on failure and notifications; the
-live click path with a stub sudo reached `auth_sudo` in 0.157 s without the
-banner (0.074 s in the isolated fixture). Both CachyOS scripts were deployed
+queries so an hourly check cannot block a click. The tracked regression suite
+`tests/test_waybar_updates.py` now covers the cached list, read-only Paru
+query filtering, missing/malformed/stale fallbacks, no pre-sudo live checks,
+dry-run behavior, snapshot preservation on failure and notifications, and runs
+in CI with the other suites. The live click path with a stub sudo reached
+`auth_sudo` in 0.157 s without the banner (0.074 s in the isolated fixture).
+Both CachyOS scripts were deployed
 with backup
 `~/.local/state/cachyos-config-backups/20261230-124356-qaTDVJ`; the real
 checker ran (4.15 s, 0 updates, snapshot created) and Waybar's update

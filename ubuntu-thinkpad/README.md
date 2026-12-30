@@ -544,6 +544,15 @@ direction.
   checker created the snapshot, and `sync.sh check` is green. Ubuntu has its
   own `update-all.sh` and `updates.sh`, so no Ubuntu deployment or PENDING
   item is required.
+- `2026-12-30` (Waybar update regression coverage): moved the CachyOS
+  update-widget fast-path tests into the tracked
+  `tests/test_waybar_updates.py` unittest suite (7 tests), adding read-only
+  Paru query filtering coverage, portable temp directories, and root-safe
+  unprivileged execution for the CI container. `.github/workflows/check.yml`
+  now installs `jq`, runs the new suite, and includes it in Pyflakes; the
+  root README documents all three suites. No Ubuntu deployment or new
+  PENDING item is required; Ubuntu's own `update-all.sh`/`updates.sh` and
+  tests are unchanged.
 - PENDING(ubuntu): **deploy the 2026-12-29 script fixes** — from the repository
   root install the changed user files:
   `install -m 0755 ubuntu-thinkpad/.local/bin/sway-displaylink "$HOME/.local/bin/sway-displaylink"`,
