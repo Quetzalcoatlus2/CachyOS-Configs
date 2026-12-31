@@ -60,6 +60,8 @@ class RepositoryIntegrityTests(unittest.TestCase):
         job = workflow["jobs"]["check"]
         self.assertEqual(workflow.get("permissions"), {"contents": "read"})
         self.assertIn("timeout-minutes", job)
+        # mapfile/process substitution require bash even inside a container job.
+        self.assertEqual(job.get("defaults", {}).get("run", {}).get("shell"), "bash")
         steps = job["steps"]
         names = {step.get("name") for step in steps if isinstance(step, dict)}
         self.assertTrue({

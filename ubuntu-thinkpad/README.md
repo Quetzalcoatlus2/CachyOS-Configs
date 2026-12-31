@@ -90,7 +90,9 @@ tools rather than OS components.
   and repository integrity (YAML/JSON/JSONC/TOML parse + workflow gate checks).
   Added hermetic package-lock tests to `tests/test_waybar_updates.py` and
   `check-updates.sh`; `update-all.sh` lock-path override keeps tests independent
-  of a live transaction. CachyOS suite: 29 tests; Ubuntu update/Simulink: 24;
+  of a live transaction. Workflow run steps explicitly force `shell: bash`
+  because container jobs otherwise default to `sh`, and repository-integrity
+  tests cover that setting. CachyOS suite: 29 tests; Ubuntu update/Simulink: 24;
   battery-sleep: 16. Ubuntu runtime deployment: only the new aliases PENDING
   above (the Ubuntu test file is tracked without host changes); no Ubuntu
   script behavior changed by these CachyOS Waybar lock-path overrides.
