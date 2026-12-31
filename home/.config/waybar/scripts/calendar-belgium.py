@@ -103,7 +103,14 @@ def build_tooltip(now):
     # upcoming 1 January appears instead of an empty future section.
     display_holidays = holidays
     if today.month == 12:
-        display_holidays = {**holidays, **get_belgian_holidays(year + 1)}
+        next_year_holidays = get_belgian_holidays(year + 1)
+        january_first = datetime.date(year + 1, 1, 1)
+        if january_first in next_year_holidays:
+            display_holidays = dict(holidays)
+            # Avoid showing the same title twice: drop this year's already
+            # passed 1 January and list next year's upcoming one instead.
+            display_holidays.pop(datetime.date(year, 1, 1), None)
+            display_holidays[january_first] = next_year_holidays[january_first]
 
     lines = []
     # Total line width is 78 characters (3 columns of 26: 24-char grid plus a 1-char edge each side)

@@ -100,6 +100,8 @@ class CalendarHelperTests(unittest.TestCase):
         # Year-end must list next year's 1 January instead of leaving the
         # future section empty.
         self.assertIn("01 Jan: New Year's Day (Nieuwjaar) (in 1d)", text)
+        # The passed 1 January must not duplicate the upcoming next-year entry.
+        self.assertEqual(text.count("New Year's Day (Nieuwjaar)"), 1)
         self.assertIn("WORLD CLOCK", text)
         for city in ("Brussels", "New York", "Tokyo", "Sydney"):
             self.assertIn(city, text)
