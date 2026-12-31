@@ -961,7 +961,14 @@ completed `mirrorlist` and `cachyos-mirrorlist`, and exited
 `Result=success ExecMainStatus=0`. Live and tracked `vm.swappiness` are now
 150, and the successful hibernate/resume cycle is recorded below. Battery
 health re-measured at 18.09 Wh full / 35 Wh design (≈52%); replacement is
-optional and only warranted if runtime becomes insufficient.
+optional and only warranted if runtime becomes insufficient. Legacy package
+cleanup removed `bind`/`dnsmasq`/`lvm2`/`nfs-utils`/`sg3_utils`/`lsscsi`/
+`os-prober`/`inetutils`/`lsb-release`/`cpupower` plus unused dependencies
+(27.07 MiB) after installing `doggo` (verified resolving `example.com`);
+`dnsmasq` was reinstalled as the NetworkManager sharing optional dependency,
+and `mdadm`/`e2fsprogs`/`smartmontools`/`wget` remain. `pacman -Dk` reports
+only the pre-existing stray `/var/lib/pacman/local/CACHY_UPDATE_NOTICE`
+marker missing desc/filelist, not a dependency problem.
 
 Hibernate retest 2026-12-31: `systemctl hibernate` froze `user.slice`, the
 kernel allocated 619,926 snapshot pages (2,479,704 KiB, 76.96 MB/s), performed

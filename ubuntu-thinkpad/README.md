@@ -1219,18 +1219,19 @@ direction.
   `bash sync.sh check` reports no live/tracked mismatch. The zram udev rule
   (`30-zram.rules`, `SYSCTL{vm.swappiness}=150`) remains unchanged. Verified
   2026-12-31.
-- PENDING(cachyos, optional): prune unused legacy packages and replace
-  `bind`/`dig` with `doggo` (2026-12-31 audit) — these explicit packages have
-  no reverse dependencies on this host: `bind dnsmasq lvm2 nfs-utils sg3_utils
-  lsscsi os-prober inetutils lsb-release cpupower`. Proposed transaction:
-  `sudo pacman -S --needed doggo && sudo pacman -Rns bind dnsmasq lvm2
-  nfs-utils sg3_utils lsscsi os-prober inetutils lsb-release cpupower`.
-  Before removal confirm `doggo example.com` resolves DNS; keep `mdadm` (pulled
-  in by `libblockdev-mdraid` → `udisks2` → `fwupd`/`gvfs`/`kdeconnect`),
-  `e2fsprogs` (required by krb5/libblockdev-fs), `smartmontools` (disk health)
-  and `wget` (the shell `wget -c` alias). Undo is not automatic; reinstall any
-  removed package with `sudo pacman -S` if a future workflow needs it. Added
-  2026-12-31.
+- Legacy package cleanup and `doggo` replacement (2026-12-31): installed
+  `doggo 1.5.1-1.1` and verified `doggo example.com` resolves A/AAAA records
+  via `127.0.0.53`. Removed 20 packages (27.07 MiB) with `pacman -Rns`:
+  `bind`, `dnsmasq`, `lvm2`, `nfs-utils`, `sg3_utils`, `lsscsi`, `os-prober`,
+  `inetutils`, `lsb-release`, `cpupower`, plus transitive `ding-libs`,
+  `dnssec-anchors`, `gssproxy`, `libaio`, `libmaxminddb`, `liburcu`, `libuv`,
+  `nfsidmap`, `rpcbind`, `thin-provisioning-tools`. `dnsmasq` was reinstalled
+  immediately as the NetworkManager connection-sharing optional backend;
+  `mdadm`/`e2fsprogs`/`smartmontools`/`wget` were kept. `pacman -Qtdq`
+  reports no orphans. `pacman -Dk` reports only the pre-existing stray
+  `/var/lib/pacman/local/CACHY_UPDATE_NOTICE` marker (36-byte UUID, not a
+  package directory) missing a desc/filelist; it is unrelated to dependency
+  integrity (do not remove unless CachyOS update-notice tooling is checked).
 - PENDING(cachyos, optional): battery wear measured `2026-12-15` at
   20.43 Wh full / 35 Wh design (58%); re-measured `2026-12-31` by `upower`:
   18.09 Wh full / 35 Wh design, `capacity: 51.6857%`, 88% discharging (then
