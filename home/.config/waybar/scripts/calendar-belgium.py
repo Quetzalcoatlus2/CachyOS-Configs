@@ -199,7 +199,12 @@ def build_tooltip(now):
     )
 
     # Centre the year heading and put the holiday list into two columns.
-    vis_len = lambda s: len(re.sub(r"<[^>]+>", "", s))
+    # The upcoming-holiday marker uses ▶, which can occupy two glyph cells in
+    # the tooltip font; count it as two cells so the second column stays
+    # aligned with the other rows.
+    def vis_len(text):
+        plain_text = re.sub(r"<[^>]+>", "", text)
+        return len(plain_text) + plain_text.count("▶")
     t_lines = tooltip.split("\n")
     cal_w = max((vis_len(l) for l in t_lines if "Mo Tu We" in l or "January" in l), default=104)
 
@@ -215,7 +220,7 @@ def build_tooltip(now):
         h_items = [t_lines[i] for i in hol_idx]
         mid = (len(h_items) + 1) // 2
         left, right = h_items[:mid], h_items[mid:]
-        col1_w = max(vis_len(x) for x in left) + 4
+        col1_w = max(vis_len(x) for x in left) + 6
         paired = []
         for r in range(mid):
             l_item = left[r]

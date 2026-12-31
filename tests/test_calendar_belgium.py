@@ -121,6 +121,16 @@ class CalendarHelperTests(unittest.TestCase):
         self.assertIn("01 Jan: New Year's Day (Nieuwjaar) (in 1d)", text)
         # The passed 1 January must not duplicate the upcoming next-year entry.
         self.assertEqual(text.count("New Year's Day (Nieuwjaar)"), 1)
+        aliases = [line for line in text.splitlines()
+                   if line.startswith(("• ", "▶ "))]
+        right_columns = []
+        for line in aliases:
+            second = line.find("• ", 1)
+            if second >= 0:
+                # ▶ occupies two glyph cells in the tooltip font.
+                right_columns.append(second + line.count("▶"))
+        self.assertTrue(right_columns)
+        self.assertEqual(len(set(right_columns)), 1, right_columns)
         self.assertIn("WORLD CLOCK", text)
         for city in ("Brussels", "New York", "Tokyo", "Sydney"):
             self.assertIn(city, text)
