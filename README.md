@@ -916,11 +916,17 @@ Boot with Limine and keep Windows Boot Manager bootable, and to keep both
   history kernels warn, the latter verified by Limine config hashes. The
   `/etc/boot/hooks/{pre,post}.d` reset/enroll hooks are enabled, so
   `limine-update` and `limine-snapper-sync` re-enroll and re-sign after
-  boot-file changes; editing `/boot/limine.conf` manually without
-  `sudo limine-enroll-config` would panic under the enrolled hash. Firmware
-  still has vendor Microsoft keys and `SecureBoot=0`, so a normal reboot is
-  safe now; the risky steps are clearing firmware keys and enabling Secure
-  Boot, which require the user at the firmware UI with a recovery USB.
+  boot-file changes; a manual `limine-snapper-sync` test on 2026-12-31
+  rewrote `/boot/limine.conf`, re-enrolled the config hash and re-signed
+  `limine_x64.efi`. Once Secure Boot is active, editing `/boot/limine.conf`
+  manually without `sudo limine-enroll-config` panics under the enrolled
+  hash; per Limine 12.12 docs (`USAGE.md`/`FAQ.md`) the config/file-hash
+  policy is enforced only when UEFI Secure Boot is active (`SecureBoot=1`,
+  `SetupMode=0`) and a config hash is enrolled, so a normal reboot while
+  Secure Boot is off does not test the chain. Firmware still has vendor
+  Microsoft keys and `SecureBoot=0`, so a normal reboot is safe now; the
+  risky steps are clearing firmware keys and enabling Secure Boot, which
+  require the user at the firmware UI with a recovery USB.
   Remaining firmware steps and the TPM2 enrollment ordering are in the
   `PENDING(cachyos)` Secure Boot and TPM2 bullets of
   `ubuntu-thinkpad/README.md`; TPM2 + PIN + PCR 7 enrollment waits until

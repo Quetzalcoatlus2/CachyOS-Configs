@@ -1244,8 +1244,15 @@ direction.
   exists). The hooks `/etc/boot/hooks/pre.d/10-limine-reset-enroll` and
   `/etc/boot/hooks/post.d/90-limine-enroll-config` are active, so
   `limine-update`/`limine-snapper-sync` reset, regenerate, re-enroll and
-  re-sign after boot-file changes; any manual edit of `/boot/limine.conf`
-  without `sudo limine-enroll-config` will panic under the enrolled hash.
+  re-sign after boot-file changes; a manual `limine-snapper-sync` test on
+  2026-12-31 rewrote `/boot/limine.conf`, re-enrolled its hash and re-signed
+  `limine_x64.efi`. Once Secure Boot is active, any manual edit of
+  `/boot/limine.conf` without `sudo limine-enroll-config` will panic under
+  the enrolled hash; Limine 12.12 (`USAGE.md`/`FAQ.md`) enforces the
+  config-file and per-file BLAKE2B policy only when UEFI Secure Boot is
+  active (`SecureBoot=1`, `SetupMode=0`) **and** a config hash is enrolled.
+  While Secure Boot is off, a normal reboot does not test the hash chain —
+  the first Secure Boot boot does.
   **Still to do (firmware steps require the user at the machine):** plug in
   and verify a recovery USB first; then `sudo systemctl reboot
   --firmware-setup`, clear the Secure Boot keys to enter Setup Mode, save
@@ -1257,10 +1264,11 @@ direction.
   `bootctl status` shows `Secure Boot: enabled`. Test a normal reboot and
   Windows Boot Manager, re-check signing after the next
   `limine-update`/snapshot update, and only then enroll TPM2 (next bullet).
-  A normal reboot now is safe while Secure Boot is off: no boot file has
-  changed since the config hash was enrolled. See
-  `/usr/share/doc/limine/USAGE.md` and `limine-entry-tool` README. Added
-  2026-12-30; updated 2026-12-31.
+  A normal reboot now is safe while Secure Boot is off because firmware
+  signature enforcement is not active yet (and Limine's config/file-hash
+  enforcement is likewise inactive until Secure Boot is active); it is not a
+  test of the hash chain. See `/usr/share/doc/limine/USAGE.md` and
+  `limine-entry-tool` README. Added 2026-12-30; updated 2026-12-31.
 - PENDING(cachyos, optional): stale `scenefx-git`/`swayfx-git` AUR pair —
   AUR `scenefx-git` has been flagged out of date since 2026-08-28 and last
   modified 2025-06-24; its PKGBUILD still declares `r269`, `libwlroots-0.19.so`
