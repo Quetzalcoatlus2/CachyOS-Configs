@@ -82,6 +82,18 @@ tools rather than OS components.
   unaliased deliberately so scripts and sudo/root shells keep GNU behavior;
   `rg`, `fd`, `duf`, `bat`, `eza`, `btop`, `micro`, `tldr` remain available as
   explicit newer tools.
+- CI quality gates extended (2026-12-31): `.github/workflows/check.yml` now
+  adds `actionlint`, Clang C17 smoke compile, `permissions: contents: read`,
+  a 20-minute timeout, shebang-based ShellCheck coverage including extensionless
+  scripts, dynamic Pyflakes over all tracked Python, and new tests for the
+  Snapper FIFO planner, Belgian calendar/helper output, Simulink tile helper,
+  and repository integrity (YAML/JSON/JSONC/TOML parse + workflow gate checks).
+  Added hermetic package-lock tests to `tests/test_waybar_updates.py` and
+  `check-updates.sh`; `update-all.sh` lock-path override keeps tests independent
+  of a live transaction. CachyOS suite: 29 tests; Ubuntu update/Simulink: 24;
+  battery-sleep: 16. Ubuntu runtime deployment: only the new aliases PENDING
+  above (the Ubuntu test file is tracked without host changes); no Ubuntu
+  script behavior changed by these CachyOS Waybar lock-path overrides.
 
 - PENDING(ubuntu, optional): deploy the new conditional `top='btop'` and
   `df='duf'` aliases from `ubuntu-thinkpad/.zshrc` into the live

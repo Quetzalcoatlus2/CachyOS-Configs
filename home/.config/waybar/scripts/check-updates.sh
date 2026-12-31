@@ -17,8 +17,10 @@ NOTIFY_ICON="system-software-update"
 mkdir -p -- "$STATE_DIR" 2>/dev/null || exit 0
 
 # Skip while a package transaction is in progress; Waybar keeps the previous
-# output, which is less confusing than a transient error.
-[[ -e /var/lib/pacman/db.lck ]] && exit 0
+# output, which is less confusing than a transient error. Overridable so the
+# unit tests do not depend on the host's real package database state.
+PACMAN_DB_LOCK="${PACMAN_DB_LOCK:-/var/lib/pacman/db.lck}"
+[[ -e $PACMAN_DB_LOCK ]] && exit 0
 
 # Never let two hourly runs overlap.
 exec 9>"$LOCK_FILE" || exit 0

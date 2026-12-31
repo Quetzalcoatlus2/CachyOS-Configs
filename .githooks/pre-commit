@@ -1,6 +1,6 @@
 #!/bin/sh
-# Pre-commit hook: syntax-check staged shell scripts, and lint them with
-# ShellCheck when available. Activate once per clone with:
+# Pre-commit hook: syntax-check staged shell/Python files and lint them with
+# ShellCheck/Pyflakes when available. Activate once per clone with:
 #   git config core.hooksPath .githooks
 set -eu
 
@@ -8,23 +8,52 @@ staged=$(git diff --cached --name-only --diff-filter=ACM)
 [ -n "$staged" ] || exit 0
 
 shell_files=""
+zsh_files=""
+python_files=""
 for f in $staged; do
-    case "$f" in
-        *.sh|*/scripts/*|.local/bin/*|sync.sh)
-            [ -f "$f" ] || continue
-            head -n 1 "$f" | grep -qE '^#!.*(bash|sh|zsh)' || continue
+    [ -f "$f" ] || continue
+    first=$(head -n 1 "$f" 2>/dev/null || true)
+    case "$first" in
+        '#!'*bash*|'#!'*'/sh'*|'#!'*'env sh'*)
             shell_files="$shell_files $f"
+            ;;
+        '#!'*zsh*)
+            zsh_files="$zsh_files $f"
+            ;;
+        '#!'*python*|*.py)
+            python_files="$python_files $f"
             ;;
     esac
 done
-[ -n "$shell_files" ] || exit 0
 
-# shellcheck disable=SC2086 # intentional splitting of the collected file list
-for f in $shell_files; do
-    bash -n "$f"
-done
-
-if command -v shellcheck >/dev/null 2>&1; then
+if [ -n "$shell_files" ]; then
     # shellcheck disable=SC2086 # intentional splitting of the collected file list
-    shellcheck --severity=warning $shell_files
+    for f in $shell_files; do
+        case "$(head -n 1 "$f")" in
+            '#!'*bash*) bash -n "$f" ;;
+            *) sh -n "$f" ;;
+        esac
+    done
+    if command -v shellcheck >/dev/null 2>&1; then
+        # shellcheck disable=SC2086 # intentional splitting of the collected file list
+        shellcheck --severity=warning -x $shell_files
+    fi
+fi
+
+if [ -n "$zsh_files" ] && command -v zsh >/dev/null 2>&1; then
+    # shellcheck disable=SC2086 # intentional splitting of the collected file list
+    for f in $zsh_files; do
+        zsh -n "$f"
+    done
+fi
+
+if [ -n "$python_files" ]; then
+    # shellcheck disable=SC2086 # intentional splitting of the collected file list
+    for f in $python_files; do
+        python3 -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' "$f"
+    done
+    if command -v pyflakes >/dev/null 2>&1; then
+        # shellcheck disable=SC2086 # intentional splitting of the collected file list
+        pyflakes $python_files
+    fi
 fi

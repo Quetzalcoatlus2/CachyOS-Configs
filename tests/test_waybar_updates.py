@@ -95,6 +95,7 @@ def setup_update_env(root, snapshot=True, checked_epoch=None, packages=(),
         XDG_RUNTIME_DIR=str(run_dir),
         UPDATE_ALL_NO_PAUSE="1",
         UPDATE_ALL_NO_BANNER="1",
+        PACMAN_DB_LOCK=str(root / "no-pacman.lck"),
         CALLS=str(log),
     )
     make_stub(bindir, "pgrep", "exit 1")
@@ -132,6 +133,7 @@ def setup_check_env(root):
         PATH=f"{bindir}:/usr/bin:/bin",
         XDG_STATE_HOME=str(state),
         NOTIFY_LOG=str(notify_log),
+        PACMAN_DB_LOCK=str(root / "no-pacman.lck"),
     )
     make_stub(bindir, "checkupdates", r"printf 'pkgA 1.0-1 -> 1.1-1\npkgB 2 -> 3\n'")
     make_stub(bindir, "paru", r'''case "$1" in
@@ -311,6 +313,27 @@ esac''',
             "Another updater is running: 1003 paru", blocked.stderr
         )
         self.assertIn("Workflow aborted", blocked.stderr)
+
+    def test_pacman_database_lock_blocks_upgrade(self):
+        root = self.make_root()
+        env, log, _ = setup_update_env(root, snapshot=False)
+        lock = Path(env["PACMAN_DB_LOCK"])
+        lock.write_text("", encoding="utf-8")
+        result = run_script(UPDATE, root, env)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"Pacman database lock exists: {lock}", result.stderr)
+        self.assertIn("Workflow aborted", result.stderr)
+        self.assertFalse(log.exists() and log.read_text(encoding="utf-8").strip())
+
+    def test_check_updates_skips_during_pacman_lock(self):
+        root = self.make_root()
+        env, _, state = setup_check_env(root)
+        lock = Path(env["PACMAN_DB_LOCK"])
+        lock.write_text("", encoding="utf-8")
+        result = run_script(CHECK, root, env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse((state / "waybar-updates" / "snapshot").exists())
 
     def test_check_updates_snapshot_notifications_and_failure_preservation(self):
         root = self.make_root()

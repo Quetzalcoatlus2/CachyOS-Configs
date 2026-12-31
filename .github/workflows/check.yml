@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 # Superseded runs on the same ref are cancelled instead of queueing.
 concurrency:
   group: check-${{ github.ref }}
@@ -12,6 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     container:
       image: archlinux/archlinux:latest
     steps:
@@ -19,7 +23,8 @@ jobs:
       # (bindgesture), which the Arch container provides.
       - name: Install validation tools
         run: |
-          pacman -Syu --noconfirm git sway foot zsh shellcheck diffutils python python-pyflakes jq
+          pacman -Syu --noconfirm git sway foot zsh shellcheck diffutils python \
+            python-pyflakes python-yaml jq actionlint clang
           # The sway binary's file capabilities make exec fail with EPERM in
           # the container's bounding set; sway --validate needs no DRM caps.
           setcap -r /usr/bin/sway || true
@@ -38,11 +43,40 @@ jobs:
           WLR_BACKENDS: headless
         run: bash sync.sh check
       - name: ShellCheck
-        run: shellcheck $(find . -name '*.sh' -not -path './.git/*')
+        run: |
+          mapfile -d '' files < <(
+            git ls-files -z | while IFS= read -r -d '' f; do
+              head -n 1 "$f" 2>/dev/null |
+                grep -qE '^#!.*(/sh|/bash|env sh|env bash)([[:space:]]|$)' &&
+                printf '%s\0' "$f"
+            done
+          )
+          shellcheck -x "${files[@]}"
+      - name: Actionlint
+        run: actionlint
       - name: Pyflakes
-        run: pyflakes home/.config/waybar/scripts/calendar-belgium.py ubuntu-thinkpad/.config/waybar/scripts/calendar-belgium.py system/usr/local/bin/snapper-fifo.py system/usr/local/bin/pacman-filtered ubuntu-thinkpad/.config/sway/scripts/simulink-tile-fix.py ubuntu-thinkpad/system/usr/local/libexec/battery-suspend-then-hibernate.py ubuntu-thinkpad/system/tests/test_battery_sleep.py ubuntu-thinkpad/tests/test_updates.py tests/test_waybar_updates.py
+        run: |
+          mapfile -d '' files < <(
+            git ls-files -z | while IFS= read -r -d '' f; do
+              case "$f" in
+                *.py) printf '%s\0' "$f" ;;
+                *)
+                  head -n 1 "$f" 2>/dev/null | grep -qi '^#!.*python' &&
+                    printf '%s\0' "$f"
+                  ;;
+              esac
+            done
+          )
+          pyflakes "${files[@]}"
       - name: Unit tests
         run: |
           python3 -m unittest discover -s tests
           python3 -m unittest discover -s ubuntu-thinkpad/system/tests
           python3 -m unittest discover -s ubuntu-thinkpad/tests
+      - name: Clang toolchain smoke test
+        run: |
+          printf '%s\n' \
+            '#include <stdio.h>' \
+            'int main(void) { puts("clang-ok"); return 0; }' > /tmp/clang-smoke.c
+          clang -std=c17 -Wall -Wextra -Werror /tmp/clang-smoke.c -o /tmp/clang-smoke
+          test "$(/tmp/clang-smoke)" = clang-ok

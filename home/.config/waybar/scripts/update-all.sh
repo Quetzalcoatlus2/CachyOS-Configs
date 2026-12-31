@@ -176,10 +176,15 @@ REBOOT_NEEDED=0
 REBOOT_STATUS="not checked"
 REVIEW_QUIT=0
 
+# Overridable so the unit tests can exercise lock handling without depending
+# on the host's real package database state (e.g. while a transaction waits at
+# its confirmation prompt).
+PACMAN_DB_LOCK="${PACMAN_DB_LOCK:-/var/lib/pacman/db.lck}"
+
 check_other_updaters() {
     local found=0 name line
-    if [[ -e /var/lib/pacman/db.lck ]]; then
-        err "Pacman database lock exists: /var/lib/pacman/db.lck"
+    if [[ -e $PACMAN_DB_LOCK ]]; then
+        err "Pacman database lock exists: $PACMAN_DB_LOCK"
         found=1
     fi
     for name in paru pacman pikaur yay topgrade; do
