@@ -250,13 +250,15 @@ automated snapshots of selected live configs (last snapshot 2026-12-08) and
 is reference-only, never merged into `main`. The io-scheduler udev warnings
 seen at the 2026-12-04 boot predate the TEST-guarded rule deployed on
 2026-12-06 (`adios` confirmed on the whole NVMe device); the next boot
-should be warning-free. Also noted 2026-12-10: the tracked sysctl sets
-`vm.swappiness = 180` but the effective runtime value is 150. On 2026-12-30
+should be warning-free. Also noted 2026-12-10: the tracked sysctl originally set
+`vm.swappiness = 180` but the effective runtime value was 150. On 2026-12-30
 the setter was found: `/usr/lib/udev/rules.d/30-zram.rules` applies
 `SYSCTL{vm.swappiness}=150` when `zram0` reaches `initstate=1`, after
-`systemd-sysctl.service` has run. The tracked file is left as-is while the
-root-only `/etc/sysctl.d/` copy cannot be redeployed; aligning the tracked
-value to 150 removes the misleading override on the next root deploy. Two kernels are
+`systemd-sysctl.service` has run. As of 2026-12-31 the live root file
+(`/etc/sysctl.d/99-cachyos-laptop.conf`, backed up as
+`.../99-cachyos-laptop.conf.before-swappiness150`) and the tracked copy
+`system/etc/sysctl.d/99-cachyos-laptop.conf` both set 150; `sysctl vm.swappiness`
+reports 150. The zram rule remains in place for the compression path. Two kernels are
 installed (`linux-cachyos-rc`, the intended default per the user, and
 `linux-cachyos-bore-lto`; a later boot on 2026-12-23 selected `bore-lto` —
 see the 2026-12-25 live re-check at the end). Whole-system checks on 2026-12-11:
@@ -367,8 +369,7 @@ with 121/125 live matches and 4 root-only files UNVERIFIED by design.
 Timers are healthy (`paccache`/`fstrim` Mon 00:00, `btrfs-scrub`
 2027-01-02). The only outstanding items are the recorded PENDINGs: reboot
 to boot `linux-cachyos-rc 7.4.rc7-1` and restore its module tree, Ubuntu
-deployments on the ThinkPad, and the optional TPM2/Secure Boot/hibernate/
-battery/`scenefx-git` decisions.
+deployments on the ThinkPad, and the optional battery/TPM reboot-verification decisions.
 
 Performance/parity pass 2026-12-20 (second): `custom/audio-output` was
 converted from a 5-second exec poll (two `pactl` + two `jq` per run, about
@@ -950,7 +951,23 @@ again. The local battery now reports 18.09 Wh full / 35 Wh design (~52%
 health; 2026-12-15 was 20.43 Wh; optional replacement only if runtime is
 insufficient).
 
-Audit findings left as root-requiring optional PENDINGs (exact commands in
+Post-Secure-Boot optional items resolved (2026-12-31): `cachyos-rate-mirrors`
+is pinned to Belgium via `/etc/conf.d/cachyos-rate-mirrors.env`
+(`RATE_MIRRORS_ENTRY_COUNTRY=BE`); the service logged `Using entry country: BE`,
+completed `mirrorlist` and `cachyos-mirrorlist`, and exited
+`Result=success ExecMainStatus=0`. Live and tracked `vm.swappiness` are now
+150, and the successful hibernate/resume cycle is recorded below. Battery
+health re-measured at 18.09 Wh full / 35 Wh design (≈52%); replacement is
+optional and only warranted if runtime becomes insufficient.
+
+Hibernate retest 2026-12-31: `systemctl hibernate` froze `user.slice`, the
+kernel allocated 619,926 snapshot pages (2,479,704 KiB, 76.96 MB/s), performed
+`PM: hibernation` at 18:56:39 CET and returned at 18:58:07 CET with
+`systemd-hibernate.service: Deactivated successfully` and `Result=success
+ExecMainStatus=0`. The earlier ENOMEM was heavy-session memory pressure; the
+12G swapfile and resume offset are working correctly.
+
+Audit findings and decisions (2026-12-30/31; optional PENDING items are in
 `ubuntu-thinkpad/README.md`):
 
 - **Duplicate mDNS responders:** `avahi-daemon.service` (active/enabled,
@@ -964,13 +981,12 @@ Audit findings left as root-requiring optional PENDINGs (exact commands in
   and disable systemd-resolved's mDNS instead (with `nss-mdns` for `.local`
   resolution) rather than breaking Avahi clients. Brave also binds 5353, so
   `ss -lunp | grep :5353` shows multiple responders regardless.
-- **Mirror ranking entry country:** the boot run of
-  `cachyos-rate-mirrors.service` reached `network-online.target` before DNS
-  resolution: `curl geoip.kde.org` failed and it fell back to "entry country:
-  none", though rate-mirrors retried and ranked 1,198 Arch / 36 CachyOS
-  mirrors in 30 s. `/etc/conf.d/cachyos-rate-mirrors.env` supports
-  `RATE_MIRRORS_ENTRY_COUNTRY=BE` (system timezone Europe/Brussels);
-  setting it avoids the geoip lookup and improves country-local ranking.
+- **Mirror ranking entry country:** resolved 2026-12-31 — the boot run
+  reached `network-online.target` before DNS resolution and fell back to
+  `entry country: none`; the live override
+  `/etc/conf.d/cachyos-rate-mirrors.env` now pins `RATE_MIRRORS_ENTRY_COUNTRY=BE`,
+  and a manual service start logged `Using entry country: BE`, completed both
+  mirror lists, and exited `Result=success ExecMainStatus=0`.
 
 Regular paccache retention owns 246 candidates (385.2 MiB) until the next
 timer; the three recent chrome_crashpad coredumps total 148 KiB and need no

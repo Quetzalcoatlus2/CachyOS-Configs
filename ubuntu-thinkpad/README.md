@@ -1159,17 +1159,12 @@ direction.
   resolved mDNS (with `nss-mdns` for `.local`) rather than breaking KDE
   Connect. The Ubuntu optional mDNS bullet above should likewise check
   printers/KDE Connect first.
-- PENDING(cachyos, optional): set the rate-mirrors entry country (2026-12-30
-  system audit) — `cachyos-rate-mirrors.service` starts after
-  `network-online.target` but before DNS is ready, so `curl geoip.kde.org`
-  fails with `Could not resolve host` and it logs "Using entry country:
-  none" (still ranks mirrors: 1,198 Arch / 36 CachyOS in 30 s). Pin Belgium
-  with `printf 'RATE_MIRRORS_ENTRY_COUNTRY=BE\n' | sudo tee
-  /etc/conf.d/cachyos-rate-mirrors.env`, then `sudo systemctl start
-  cachyos-rate-mirrors.service` and expect `Using entry country: BE` in
-  `journalctl -u cachyos-rate-mirrors.service`. Undo with `sudo rm
-  /etc/conf.d/cachyos-rate-mirrors.env && sudo systemctl start
-  cachyos-rate-mirrors.service`. Added 2026-12-30.
+- Rate-mirrors entry country pinned to Belgium (2026-12-31):
+  `/etc/conf.d/cachyos-rate-mirrors.env` contains `RATE_MIRRORS_ENTRY_COUNTRY=BE`;
+  `sudo systemctl start cachyos-rate-mirrors.service` logged `Using entry country: BE`,
+  completed both mirror lists, `Result=success ExecMainStatus=0` and
+  `Deactivated successfully`. The `geoip.kde.org` lookup failure is bypassed;
+  undo by removing the env file and restarting the service. Verified 2026-12-31.
 - IdeaPad power-profile boot-ordering fix verified (2026-12-31 reboot):
   `systemctl show -p Type -p ExecMainStatus ideapad-power-profile.service`
   reports `Type=exec`, `ActiveState=inactive`, `ExecMainStatus=0`, and
@@ -1177,17 +1172,30 @@ direction.
   userspace` (was ~33 s when the old `Type=oneshot` unit blocked
   `multi-user.target`). Fixed by commit `d95290b`; no action remains.
   Verified 2026-12-31.
-- PENDING(cachyos, optional): align tracked `vm.swappiness` with the
-  effective value (2026-12-30 system audit) — `/usr/lib/udev/rules.d/30-zram.rules`
-  sets `SYSCTL{vm.swappiness}=150` when zram0 reaches `initstate=1`, after
-  `systemd-sysctl.service` applied `99-cachyos-laptop.conf` (180); runtime is
-  150. Recommended: `sudo sed -i 's/^vm.swappiness = 180$/vm.swappiness = 150/'
-  /etc/sysctl.d/99-cachyos-laptop.conf` and update the tracked file to
-  match; verify with `sysctl vm.swappiness` (150). Added 2026-12-30.
+- Hibernate retest passed (2026-12-31): after live apps were left running
+  but memory was squeezed, `systemctl hibernate` froze `user.slice`, the
+  kernel allocated 619,926 pages for the image (2,479,704 KiB in 32.22 s,
+  76.96 MB/s), entered hibernate at 18:56:39 CET and returned at
+  18:58:07 CET with `systemd-hibernate.service: Deactivated successfully`
+  and `Result=success ExecMainStatus=0`. The earlier ENOMEM failures were
+  heavy-session test artifacts; this run proves the 12G swapfile, resume
+  offset and `systemd-sleep` path work. Do not repeatedly force hibernate
+  under heavy memory pressure. Verified 2026-12-31.
+- `vm.swappiness` aligned to 150 (2026-12-31):
+  `/etc/sysctl.d/99-cachyos-laptop.conf` was backed up as
+  `/etc/sysctl.d/99-cachyos-laptop.conf.before-swappiness150`, then changed
+  from 180 to 150; the tracked repo copy `system/etc/sysctl.d/99-cachyos-laptop.conf`
+  is identical (`vm.swappiness = 150`), `sysctl vm.swappiness` reports 150, and
+  `bash sync.sh check` reports no live/tracked mismatch. The zram udev rule
+  (`30-zram.rules`, `SYSCTL{vm.swappiness}=150`) remains unchanged. Verified
+  2026-12-31.
 - PENDING(cachyos, optional): battery wear measured `2026-12-15` at
-  20.43 Wh full / 35 Wh design (58%). No agent action; replace the battery
-  only if runtime is now insufficient. Delete this bullet when replaced or
-  accepted as-is.
+  20.43 Wh full / 35 Wh design (58%); re-measured `2026-12-31` by `upower`:
+  18.09 Wh full / 35 Wh design, `capacity: 51.6857%`, 88% discharging (then
+  84% while charging), ~2 h estimated on light current discharge. No agent
+  action; replace the battery only if runtime becomes insufficient or health
+  reporting/firmware indicates imminent failure. Delete this bullet when
+  replaced or consciously accepted as-is.
 - Audit 21 (performance/memory/parity rotation): `2026-12-15` (second
   pass); no new commits either side. Spawn inventory: every sub-5s Waybar
   module on both hosts is a built-in (temperature/cpu/memory at 2 s) or a
