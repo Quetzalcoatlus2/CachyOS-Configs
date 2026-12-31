@@ -943,24 +943,23 @@ direction.
   at the next boot; then verify `resolvectl llmnr` (Global: no). Added
   2026-12-10.
 - CachyOS audit deploys completed: `2026-12-10`; the LLMNR-off and journald-cap drop-ins were installed via polkit and verified (`resolvectl llmnr` reports Global: no; journal at 49.5M under the new cap). Root Micro files and the Snapper config were hash-verified identical to the repository (all Snapper cleanup keys remain "no"). `/boot/limine.conf` was inspected and intentionally left untracked — limine-snapper-sync regenerates it with 200 snapshot entries on every transaction (369 KB), so its durable settings are recorded in `../README.md` instead of versioning the generated file.
-- PENDING(cachyos, optional): enroll TPM2 unlock for the LUKS volume —
-  the device is `/dev/nvme0n1p2` (`lsblk -f` crypto_LUKS; verified 2026-12-30:
-  keyslot 0 is the only LUKS2 argon2id slot, no TPM2 token yet). **Do not run
-  a bare `--tpm2-device=auto`:** in systemd 263 `--tpm2-pcrs=` defaults to
-  empty (no PCR binding) and `--tpm2-with-pin` defaults to no, so anyone with
-  the laptop could unseal the drive from arbitrary boot media. User decision
-  2026-12-30: enable Secure Boot first, then enroll TPM2 **after** Secure
-  Boot is active and verified (enabling Secure Boot changes PCR 7 and
-  invalidates an earlier PCR7 token), keeping the LUKS passphrase slot:
+- PENDING(cachyos, verify): TPM2 unlock enrolled for the LUKS volume —
+  `/dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0` now has keyslot 1
+  with token 0 `systemd-tpm2` (`tpm2-hash-pcrs: 7`, `tpm2-pcr-bank: sha256`,
+  `tpm2-pin: true`, `tpm2-srk: true`, `tpm2-salt: true`,
+  `tpm2-argon2id: true`, `Keyslot: 1`), enrolled with
   `sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7
-  --tpm2-with-pin=yes /dev/nvme0n1p2` (enter the current LUKS passphrase,
-  then set a TPM PIN; the existing passphrase slot remains as fallback). If a
-  bare TPM2 token is ever enrolled, remove it with `sudo systemd-cryptenroll
-  --wipe-slot=tpm2 /dev/nvme0n1p2` and verify with `sudo cryptsetup luksDump
-  /dev/nvme0n1p2`. Test the unlock at a reboot with the passphrase ready.
-  Added 2026-12-10; corrected 2026-12-30 after the safety review; Secure
-  Boot preparation status updated 2026-12-31 — firmware enablement is still
-  PENDING above, so **do not enroll TPM2 yet**.
+  --tpm2-with-pin=yes /dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0`
+  while Secure Boot was enabled. Keyslot 0 remains the argon2id passphrase
+  and `sudo cryptsetup open --test-passphrase --key-slot 0 "$LUKS"` completed
+  successfully. **Pending verification:** the token was enrolled after the
+  2026-12-31 17:15 boot, so reboot and confirm the TPM2 PIN prompt unlocks
+  the disk (passphrase remains fallback); do not remove keyslot 0. Also
+  confirm the 17:25 `limine-snapper-sync` re-enrollment boots under Secure
+  Boot. If a bare TPM2 token is ever present, remove it with
+  `sudo systemd-cryptenroll --wipe-slot=tpm2 /dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0`.
+  Added 2026-12-10; corrected 2026-12-30 after the safety review; enrolled
+  and verified passphrase slot 2026-12-31, reboot PIN test pending.
 - Audit 7: `2026-12-10`; hibernate chain verified intact without rebooting
   (12G swapfile, `map-swapfile` resume offset 3337964 matches the kernel
   cmdline exactly) and the last Btrfs scrub finished clean. Limine
@@ -1171,13 +1170,13 @@ direction.
   `journalctl -u cachyos-rate-mirrors.service`. Undo with `sudo rm
   /etc/conf.d/cachyos-rate-mirrors.env && sudo systemctl start
   cachyos-rate-mirrors.service`. Added 2026-12-30.
-- PENDING(cachyos, verify): next reboot confirms the IdeaPad power-profile
-  `Type=exec` fix (commit `d95290b`; live unit matches repo; a 20:47 AC
-  transition completed in 539 ms) — after the next boot run
-  `systemd-analyze` (graphical.target should be well below the old 33 s
-  userspace, where multi-user.target waited ~25 s) and `systemctl show -p
-  Type ideapad-power-profile.service` (expect `exec`), then record the
-  result and delete this bullet. Added 2026-12-30.
+- IdeaPad power-profile boot-ordering fix verified (2026-12-31 reboot):
+  `systemctl show -p Type -p ExecMainStatus ideapad-power-profile.service`
+  reports `Type=exec`, `ActiveState=inactive`, `ExecMainStatus=0`, and
+  `systemd-analyze` reports `graphical.target reached after 3.589s in
+  userspace` (was ~33 s when the old `Type=oneshot` unit blocked
+  `multi-user.target`). Fixed by commit `d95290b`; no action remains.
+  Verified 2026-12-31.
 - PENDING(cachyos, optional): align tracked `vm.swappiness` with the
   effective value (2026-12-30 system audit) — `/usr/lib/udev/rules.d/30-zram.rules`
   sets `SYSCTL{vm.swappiness}=150` when zram0 reaches `initstate=1`, after
@@ -1225,71 +1224,46 @@ direction.
   (sway execs cover startup). `fwupdmgr get-devices` enumerates fine.
   Found unrecorded: Secure Boot is disabled (see PENDING below). No
   deployments required.
-- PENDING(cachyos): **enable Secure Boot with Limine (user decision
-  2026-12-30; preparation complete 2026-12-31)** — `sbctl 0.18-2.1` is
-  installed and custom keys were created (`Owner GUID
-  cf4f356b-00b4-4fc2-829f-7d0b963ed16d`, `/var/lib/sbctl/keys`); original
-  firmware PK/KEK/db/dbx `.esl` files were backed up root-only in
-  `/root/efi-keys-backup/` (PK 852 B, KEK 3.0 K, db 6.1 K, dbx 24 K).
-  `/etc/default/limine` sets `ENABLE_ENROLL_LIMINE_CONFIG=yes` and
-  `ENABLE_LIMINE_FALLBACK=no`; `limine-update` signed the main Limine and
-  both current kernels, and `limine-enroll-config` enrolled the current
-  `/boot/limine.conf` BLAKE2B hash (`Config file BLAKE2B successfully
-  enrolled.`) and re-signed `limine_x64.efi`. `sbctl verify` reports
-  `limine_x64.efi`, `linux-cachyos-bore-lto/vmlinuz` and
-  `linux-cachyos-rc/vmlinuz` signed; only the intentionally unsigned
-  fallback `BOOTX64.EFI` and four `limine_history/vmlinuz_sha256_*` history
-  kernels warn (the history files are verified through Limine's config
-  hashes, and the fallback stays unsigned so no unverified fallback path
-  exists). The hooks `/etc/boot/hooks/pre.d/10-limine-reset-enroll` and
-  `/etc/boot/hooks/post.d/90-limine-enroll-config` are active, so
-  `limine-update`/`limine-snapper-sync` reset, regenerate, re-enroll and
-  re-sign after boot-file changes; a manual `limine-snapper-sync` test on
-  2026-12-31 rewrote `/boot/limine.conf`, re-enrolled its hash and re-signed
-  `limine_x64.efi`. Once Secure Boot is active, any manual edit of
-  `/boot/limine.conf` without `sudo limine-enroll-config` will panic under
-  the enrolled hash; Limine 12.12 (`USAGE.md`/`FAQ.md`) enforces the
-  config-file and per-file BLAKE2B policy only when UEFI Secure Boot is
-  active (`SecureBoot=1`, `SetupMode=0`) **and** a config hash is enrolled.
-  While Secure Boot is off, a normal reboot does not test the hash chain —
-  the first Secure Boot boot does.
-  **Still to do (firmware steps require the user at the machine):** plug in
-  and verify a recovery USB first; then `sudo systemctl reboot
-  --firmware-setup`, clear the Secure Boot keys to enter Setup Mode, save
-  and boot CachyOS. Expect `sbctl status` to report `Setup Mode: ✓ Enabled`
-  (currently still Disabled, Secure Boot Disabled, Vendor Keys microsoft,
-  `SecureBoot=0`); run `sudo sbctl enroll-keys --microsoft` (keeps Windows
-  Boot Manager bootable), then reboot to firmware, enable Secure Boot, and
-  verify `sudo sbctl status` shows `Secure Boot: ✓ Enabled` and
-  `bootctl status` shows `Secure Boot: enabled`. Test a normal reboot and
-  Windows Boot Manager, re-check signing after the next
-  `limine-update`/snapshot update, and only then enroll TPM2 (next bullet).
-  A normal reboot now is safe while Secure Boot is off because firmware
-  signature enforcement is not active yet (and Limine's config/file-hash
-  enforcement is likewise inactive until Secure Boot is active); it is not a
-  test of the hash chain. See `/usr/share/doc/limine/USAGE.md` and
-  `limine-entry-tool` README. Added 2026-12-30; updated 2026-12-31.
-- PENDING(cachyos, optional): stale `scenefx-git`/`swayfx-git` AUR pair —
-  AUR `scenefx-git` has been flagged out of date since 2026-08-28 and last
-  modified 2025-06-24; its PKGBUILD still declares `r269`, `libwlroots-0.19.so`
-  and `libscenefx-0.4.so` while upstream HEAD is `r349.40c7188`
-  (`libwlroots-0.20.so`, `libscenefx-0.5.so`; 26 commits after the 0.5 tag).
-  The installed package matches that upstream HEAD, but a future paru rebuild
-  would use the stale PKGBUILD and reintroduce the `libdisplay-info` conflict.
-  CachyOS repo carries `swayfx 0.6.2-1` (upstream 0.6.2 released 2026-12-19,
-  based on Sway 1.12.0; upstream master is one PR ahead) and `scenefx 0.5-1.1`.
-  User decision 2026-12-30 (final): keep both git packages at newest upstream
-  instead of switching to repo packages. `swayfx-git` was rebuilt/upgraded
-  to `r7169.15f4b26d-1` (upstream master HEAD `15f4b26`; `sway --version` =
-  `swayfx version 0.6.2-15f4b26d ... based on sway 1.12.0`); `scenefx-git`
-  remains `r349.40c7188-2` (upstream HEAD `40c7188`). Because AUR
-  `scenefx-git` is stale, a corrected local PKGBUILD is kept at
-  `~/build/scenefx-git/PKGBUILD` (`provides=("libscenefx-0.5.so")` — the
-  earlier `=…-64` value made `makepkg` reject pkgver in provides — conflicts
-  `scenefx`; `makepkg --printsrcinfo` exits 0). Future rebuilds:
-  `cd ~/build/scenefx-git && makepkg -si`; do not let paru rebuild from the
-  stale AUR PKGBUILD. Added 2026-12-20; updated 2026-12-30; final decision
-  and local recipe recorded 2026-12-31.
+- Secure Boot enabled with Limine (2026-12-31): custom sbctl keys (Owner
+  GUID `cf4f356b-00b4-4fc2-829f-7d0b963ed16d`, `/var/lib/sbctl/keys`) plus
+  Microsoft keys were enrolled with `sudo sbctl enroll-keys --microsoft`;
+  original firmware PK/KEK/db/dbx `.esl` backups remain in root-only
+  `/root/efi-keys-backup/`. `sbctl status` now reports Setup Mode Disabled,
+  Secure Boot Enabled, Vendor Keys microsoft; `bootctl status` reports
+  `Secure Boot: enabled (user)` and the kernel log says `Secure boot
+  enabled`. `/etc/default/limine` keeps `ENABLE_ENROLL_LIMINE_CONFIG=yes`
+  and `ENABLE_LIMINE_FALLBACK=no`; `sbctl verify` shows
+  `/boot/EFI/limine/limine_x64.efi` and both current kernels
+  (`linux-cachyos-bore-lto`, `linux-cachyos-rc`) signed. The intentionally
+  unsigned fallback `BOOTX64.EFI` and unsigned `limine_history/*` history
+  kernels remain expected (history files are verified by Limine's BLAKE2B
+  config hashes; never sign the fallback without also enrolling its config
+  hash). The pre/post hooks reset, re-enroll and re-sign on boot-file
+  changes: after Secure Boot was active, `snapper-cleanup.timer` invoked
+  `limine-snapper-sync` at 17:25:58, which rewrote `/boot/limine.conf`,
+  reported `Config file BLAKE2B successfully enrolled.` and re-signed
+  `limine_x64.efi` — the next reboot verifies that freshly enrolled hash
+  (tracked with the TPM2 reboot verification above). Per Limine 12.12 docs,
+  config/file-hash enforcement is active only when Secure Boot is enabled
+  and a config hash is enrolled; never edit `/boot/limine.conf` manually
+  without `sudo limine-enroll-config`. Added 2026-12-30; preparation
+  updated 2026-12-31; enabled and verified 2026-12-31.
+- `scenefx-git`/`swayfx-git` git-package maintenance (resolved 2026-12-31):
+  AUR `scenefx-git` is flagged out of date since 2026-08-28 and its AUR
+  PKGBUILD still declares old wlroots/scenefx deps, while upstream and the
+  installed packages are newer: `swayfx-git r7169.15f4b26d-1` (upstream
+  master HEAD `15f4b26`; `sway --version` = `swayfx version
+  0.6.2-15f4b26d`, based on sway 1.12.0) and `scenefx-git r349.40c7188-2`
+  (upstream HEAD `40c7188`). User decision: keep both git packages at
+  newest upstream instead of switching to repo `swayfx`/`scenefx`. The
+  corrected local recipe is `~/build/scenefx-git/PKGBUILD`
+  (`provides=("libscenefx-0.5.so")`; makepkg auto-generates the versioned
+  soname; `conflicts=('scenefx')`; `makepkg --printsrcinfo` exits 0).
+  To stop paru devel updates rebuilding the stale AUR PKGBUILD,
+  `~/.config/paru/paru.conf` now sets `IgnoreDevel = scenefx-git` (tracked
+  in `home/.config/paru/paru.conf`). Future updates:
+  `cd ~/build/scenefx-git && makepkg -si`, then rebuild `swayfx-git` via
+  paru if the scenefx/wlroots ABI changed. Updated 2026-12-31.
 - Audit 25 (fresh pass): `2026-12-20`; after the incident repairs
   (wrapper-target upgrades + `swayfx-git` rebuild), zero wrapper targets,
   `checkupdates`, AUR updates and orphans; no `.pacnew`/`.pacsave`, no

@@ -851,18 +851,16 @@ indicator was refreshed. ShellCheck, `bash -n`, both Python suites (16 + 20),
 `sync.sh validate` and `sync.sh check` pass. Ubuntu has its own
 `update-all.sh` and `updates.sh`; no Ubuntu deployment is required.
 
-IdeaPad power-profile boot-ordering fix 2026-12-30: the 2026-12-27 11:14
-boot ran the old `Type=oneshot` unit. `systemd-analyze` still shows that
-historical boot's ~33 s userspace graphical-target time (43 s userspace
-total): `multi-user.target` waited ~25 s for `powerprofilesctl` while the
-D-Bus-activated `power-profiles-daemon.service` was ordered after
-`multi-user.target`, a startup deadlock. Commit `d95290b` changed the unit
-to `Type=exec`; the live `/etc/systemd/system/ideapad-power-profile.service`
-matches the repository (`systemctl show -p Type` = `exec`), and a subsequent
-20:47 AC transition completed in 539 ms, so the start job no longer blocks
-boot. The next reboot must confirm the graphical-target timing drops; the
-pending verification is in the Ubuntu ledger's `PENDING(cachyos, verify)`
-bullet. This note closes the reference in the 2026-12-10 audit above.
+IdeaPad power-profile boot-ordering fix 2026-12-30 (verified 2026-12-31):
+the 2026-12-27 11:14 boot ran the old `Type=oneshot` unit and showed a ~33 s
+userspace graphical-target time because `multi-user.target` waited ~25 s for
+`powerprofilesctl` while the D-Bus-activated `power-profiles-daemon.service`
+was ordered after `multi-user.target`. Commit `d95290b` changed the unit to
+`Type=exec`; after the 2026-12-31 Secure Boot reboot, `systemctl show -p
+Type -p ExecMainStatus ideapad-power-profile.service` reports `exec` and
+`0`, and `systemd-analyze` reports `graphical.target reached after 3.589s
+in userspace` (down from the old ~33 s). This closes the reference in the
+2026-12-10 audit above.
 
 System maintenance and optimization pass 2026-12-30 (evening): no failed
 system or user units, zero orphan packages, `checkupdates` reports zero
@@ -900,37 +898,31 @@ Secure Boot/compositor pass 2026-12-30/31: the user chose to enable Secure
 Boot with Limine and keep Windows Boot Manager bootable, and to keep both
 `swayfx-git` and `scenefx-git` at newest upstream. Preparation is complete:
 
-- **Secure Boot staged preparation (not yet enabled):** installed
-  `sbctl 0.18-2.1` and created custom keys (Owner GUID
-  `cf4f356b-00b4-4fc2-829f-7d0b963ed16d`, `/var/lib/sbctl/keys`); backed up
-  the original firmware PK/KEK/db/dbx ESL files to root-only
-  `/root/efi-keys-backup/`. Set `ENABLE_ENROLL_LIMINE_CONFIG=yes` and
-  `ENABLE_LIMINE_FALLBACK=no` in `/etc/default/limine` (keeping the
-  fallback `BOOTX64.EFI` unsigned so no unverified fallback path exists).
-  `limine-update` signed `/boot/EFI/limine/limine_x64.efi` and both current
-  kernels (`linux-cachyos-bore-lto`, `linux-cachyos-rc`);
-  `limine-enroll-config` enrolled the current `/boot/limine.conf` BLAKE2B
-  hash (`Config file BLAKE2B successfully enrolled.`) and re-signed the
-  Limine binary. `sbctl verify` reports those three signed; only the
-  intentionally unsigned fallback and `limine_history/vmlinuz_sha256_*`
-  history kernels warn, the latter verified by Limine config hashes. The
-  `/etc/boot/hooks/{pre,post}.d` reset/enroll hooks are enabled, so
-  `limine-update` and `limine-snapper-sync` re-enroll and re-sign after
-  boot-file changes; a manual `limine-snapper-sync` test on 2026-12-31
-  rewrote `/boot/limine.conf`, re-enrolled the config hash and re-signed
-  `limine_x64.efi`. Once Secure Boot is active, editing `/boot/limine.conf`
-  manually without `sudo limine-enroll-config` panics under the enrolled
-  hash; per Limine 12.12 docs (`USAGE.md`/`FAQ.md`) the config/file-hash
-  policy is enforced only when UEFI Secure Boot is active (`SecureBoot=1`,
-  `SetupMode=0`) and a config hash is enrolled, so a normal reboot while
-  Secure Boot is off does not test the chain. Firmware still has vendor
-  Microsoft keys and `SecureBoot=0`, so a normal reboot is safe now; the
-  risky steps are clearing firmware keys and enabling Secure Boot, which
-  require the user at the firmware UI with a recovery USB.
-  Remaining firmware steps and the TPM2 enrollment ordering are in the
-  `PENDING(cachyos)` Secure Boot and TPM2 bullets of
-  `ubuntu-thinkpad/README.md`; TPM2 + PIN + PCR 7 enrollment waits until
-  Secure Boot is verified enabled.
+- **Secure Boot with Limine enabled (verified 2026-12-31):** enrolled the
+  custom sbctl keys (`Owner GUID cf4f356b-00b4-4fc2-829f-7d0b963ed16d`) plus
+  Microsoft keys with `sudo sbctl enroll-keys --microsoft`; original firmware
+  PK/KEK/db/dbx backups remain root-only in `/root/efi-keys-backup/`.
+  `sbctl status` reports Setup Mode Disabled, Secure Boot Enabled, Vendor
+  Keys microsoft; `bootctl status` reports `Secure Boot: enabled (user)` and
+  the kernel logs `Secure boot enabled`. `/etc/default/limine` (now
+  collected into the repo) keeps `ENABLE_ENROLL_LIMINE_CONFIG=yes` and
+  `ENABLE_LIMINE_FALLBACK=no`. `sbctl verify` reports
+  `/boot/EFI/limine/limine_x64.efi` and both current kernels signed; the
+  intentionally unsigned fallback `BOOTX64.EFI` and unsigned
+  `limine_history/vmlinuz_sha256_*` history files remain expected (history
+  kernels are verified via Limine's BLAKE2B config hashes; never sign the
+  fallback without also enrolling its config hash). The pre/post hooks were
+  exercised under Secure Boot: `snapper-cleanup.timer` ran
+  `limine-snapper-sync` at 17:25:58, which rewrote `/boot/limine.conf`,
+  printed `Config file BLAKE2B successfully enrolled.` and re-signed
+  `limine_x64.efi`; the next reboot validates that freshly enrolled hash.
+  **TPM2 LUKS unlock** is enrolled on `/dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0`
+  as token 0 `systemd-tpm2` (PCR 7, SHA-256, PIN required, keyslot 1); the
+  original passphrase keyslot 0 is intact and its fallback was verified with
+  `cryptsetup open --test-passphrase --key-slot 0`. The token was enrolled
+  after the 17:15 boot, so the next reboot must confirm the TPM2 PIN path and
+  the post-update Limine hash (tracked as the `PENDING(cachyos, verify)`
+  bullet in `ubuntu-thinkpad/README.md`). Never remove keyslot 0.
 - **Compositor decision (both git packages kept):** rebuilt/upgraded
   `swayfx-git` to `r7169.15f4b26d-1` (upstream master HEAD `15f4b26`;
   `sway --version` reports `swayfx version 0.6.2-15f4b26d`, based on sway
@@ -943,6 +935,20 @@ Boot with Limine and keep Windows Boot Manager bootable, and to keep both
 - **Avahi:** kept enabled per the user's KDE Connect plan; duplicate mDNS
   warning with `systemd-resolved` is accepted (details in the audit
   findings below and the Ubuntu ledger).
+
+Post-Secure-Boot config drift and updater guard (2026-12-31): collected the
+live `/etc/default/limine` (enrollment flags) and `~/.config/mimeapps.list`
+(Brave added as `x-scheme-handler/mailto` default) into the repo; repaired the
+tracked/local Brave desktop override so its `MimeType=` line with `mailto` is
+back inside `[Desktop Entry]` (the live drift had removed it from that group
+and appended it to the last action group, leaving `gio mime` with no registered
+handler) and restored mode 0644. Added `IgnoreDevel = scenefx-git` to
+`~/.config/paru/paru.conf` (tracked) so future paru devel updates do not
+rebuild the stale AUR `scenefx-git` PKGBUILD; use the local
+`~/build/scenefx-git` recipe instead. `sync.sh check` passes with zero drift
+again. The local battery now reports 18.09 Wh full / 35 Wh design (~52%
+health; 2026-12-15 was 20.43 Wh; optional replacement only if runtime is
+insufficient).
 
 Audit findings left as root-requiring optional PENDINGs (exact commands in
 `ubuntu-thinkpad/README.md`):
