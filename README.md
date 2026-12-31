@@ -499,8 +499,9 @@ Waybar emitters running, 0 failed units, 0 orphans, `pacman -Qkk` clean
 files identical to the repo, and no new goal-mode drain errors since the
 objective was shortened. Kept after review: `logrotate` (its timer rotates the
 chrony/snapper/bootlog configs in `/etc/logrotate.d`), `gpm` (required by
-libnewt), `dnsmasq` (explicitly installed but inactive and unreferenced —
-optional `pacman -Rns dnsmasq` cleanup, left to the user), and `wofi`
+libnewt), `dnsmasq` (later removed in the 2026-12-31 cleanup and reinstalled as the
+NetworkManager connection-sharing optional backend — see the cleanup note
+above), and `wofi`
 (`fuzzel` is the more actively maintained launcher, but the launcher and
 power-menu are customized on both hosts; recorded as a preference switch, not
 applied).

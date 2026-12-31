@@ -14,8 +14,17 @@ step() {
 save_freeze_log() {
     local dir=$user_home/crash-logs boot=557d7872dcff458699aa196241dcb224
     local out=$dir/freeze-2026-12-22-kernel.log
+    local repo_log
+    repo_log=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/crash-logs/freeze-2026-12-22-kernel.log
     [[ -s $out ]] && { echo "Already saved: $out"; return 0; }
     install -d -o "$SUDO_USER" -g "$(id -gn "$SUDO_USER")" "$dir" || return 1
+    # Prefer the tracked copy: the original journal boot may have rotated out
+    # before the deferred root pass runs.
+    if [[ -s $repo_log ]]; then
+        install -o "$SUDO_USER" -g "$(id -gn "$SUDO_USER")" -m 600 "$repo_log" "$out" || return 1
+        echo "Copied tracked freeze log to $out"
+        return 0
+    fi
     journalctl -k -b "$boot" --no-pager -o short-precise >"$out" || return 1
     chown "$SUDO_USER" "$out" && chmod 600 "$out"
     echo "Saved $(wc -l <"$out") kernel lines to $out"
