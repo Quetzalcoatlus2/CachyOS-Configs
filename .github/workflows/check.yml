@@ -49,9 +49,13 @@ jobs:
         run: |
           mapfile -d '' files < <(
             git ls-files -z | while IFS= read -r -d '' f; do
-              head -n 1 "$f" 2>/dev/null |
-                grep -qE '^#!.*(/sh|/bash|env sh|env bash)([[:space:]]|$)' &&
-                printf '%s\0' "$f"
+              first=''
+              IFS= read -r first < "$f" 2>/dev/null || true
+              case "$first" in
+                '#!'*'/sh'*|'#!'*'/bash'*|'#!'*'env sh'*|'#!'*'env bash'*)
+                  printf '%s\0' "$f"
+                  ;;
+              esac
             done
           )
           shellcheck -x "${files[@]}"
@@ -62,11 +66,15 @@ jobs:
           mapfile -d '' files < <(
             git ls-files -z | while IFS= read -r -d '' f; do
               case "$f" in
-                *.py) printf '%s\0' "$f" ;;
-                *)
-                  head -n 1 "$f" 2>/dev/null | grep -qi '^#!.*python' &&
-                    printf '%s\0' "$f"
+                *.py)
+                  printf '%s\0' "$f"
+                  continue
                   ;;
+              esac
+              first=''
+              IFS= read -r first < "$f" 2>/dev/null || true
+              case "$first" in
+                '#!'*'python'*) printf '%s\0' "$f" ;;
               esac
             done
           )
