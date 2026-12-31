@@ -74,7 +74,21 @@ trade away sudo's rule/auditing features for script incompatibilities;
 (TPM2 enrollment remains an optional PENDING); init stays systemd 263 (timers,
 run0, homed) rather than dinit/runit/openrc; `dust`/`zoxide` are optional CLI
 tools rather than OS components.
+- Modern CLI defaults (2026-12-31): conditional zsh aliases `top='btop'` and
+  `df='duf'` were added to both `home/.zshrc` and `ubuntu-thinkpad/.zshrc`
+  (only when the binaries exist), deployed live on CachyOS with backup under
+  `~/.local/state/cachyos-config-backups/2026*/*` and verified via
+  `zsh -ic 'alias top df'` (`top=btop`, `df=duf`). `grep`/`find`/`du` remain
+  unaliased deliberately so scripts and sudo/root shells keep GNU behavior;
+  `rg`, `fd`, `duf`, `bat`, `eza`, `btop`, `micro`, `tldr` remain available as
+  explicit newer tools.
 
+- PENDING(ubuntu, optional): deploy the new conditional `top='btop'` and
+  `df='duf'` aliases from `ubuntu-thinkpad/.zshrc` into the live
+  `~/.zshrc` manually (the live file has host-specific edits; add the
+  `if command -v btop`/`duf` blocks after the eza block rather than
+  overwriting the whole file). Verify `zsh -n ~/.zshrc` and
+  `zsh -ic 'alias top df'`. Added 2026-12-31.
 - PENDING(ubuntu, optional, review-corrected): kmscon VT console replacement —
   **not applicable on Ubuntu 22.04**: kmscon is absent from the jammy archive
   (it re-entered Ubuntu only with the 24.04 noble sync from Debian) and GDM
@@ -1192,6 +1206,18 @@ direction.
   is identical (`vm.swappiness = 150`), `sysctl vm.swappiness` reports 150, and
   `bash sync.sh check` reports no live/tracked mismatch. The zram udev rule
   (`30-zram.rules`, `SYSCTL{vm.swappiness}=150`) remains unchanged. Verified
+  2026-12-31.
+- PENDING(cachyos, optional): prune unused legacy packages and replace
+  `bind`/`dig` with `doggo` (2026-12-31 audit) — these explicit packages have
+  no reverse dependencies on this host: `bind dnsmasq lvm2 nfs-utils sg3_utils
+  lsscsi os-prober inetutils lsb-release cpupower`. Proposed transaction:
+  `sudo pacman -S --needed doggo && sudo pacman -Rns bind dnsmasq lvm2
+  nfs-utils sg3_utils lsscsi os-prober inetutils lsb-release cpupower`.
+  Before removal confirm `doggo example.com` resolves DNS; keep `mdadm` (pulled
+  in by `libblockdev-mdraid` → `udisks2` → `fwupd`/`gvfs`/`kdeconnect`),
+  `e2fsprogs` (required by krb5/libblockdev-fs), `smartmontools` (disk health)
+  and `wget` (the shell `wget -c` alias). Undo is not automatic; reinstall any
+  removed package with `sudo pacman -S` if a future workflow needs it. Added
   2026-12-31.
 - PENDING(cachyos, optional): battery wear measured `2026-12-15` at
   20.43 Wh full / 35 Wh design (58%); re-measured `2026-12-31` by `upower`:

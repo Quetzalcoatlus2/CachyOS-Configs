@@ -71,6 +71,12 @@ if command -v eza >/dev/null 2>&1; then
     alias lt='eza -aT --color=always --group-directories-first --icons'
     alias l.="eza -a | grep -e '^\.'"
 fi
+if command -v btop >/dev/null 2>&1; then
+    alias top='btop'
+fi
+if command -v duf >/dev/null 2>&1; then
+    alias df='duf'
+fi
 
 alias ..='cd ..'
 alias ...='cd ../..'
