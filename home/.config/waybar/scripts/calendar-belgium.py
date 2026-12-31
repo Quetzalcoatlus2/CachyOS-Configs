@@ -99,6 +99,11 @@ def build_tooltip(now):
     year = now.year
     current_iso_week = today.isocalendar()[1]
     holidays = get_belgian_holidays(year)
+    # At the end of December also list next year's public holidays so the
+    # upcoming 1 January appears instead of an empty future section.
+    display_holidays = holidays
+    if today.month == 12:
+        display_holidays = {**holidays, **get_belgian_holidays(year + 1)}
 
     lines = []
     # Total line width is 78 characters (3 columns of 26: 24-char grid plus a 1-char edge each side)
@@ -163,8 +168,8 @@ def build_tooltip(now):
     # Belgian public holidays list
     lines.append("<span color='#99ffdd'><b>Belgian Public Holidays:</b></span>")
     next_holiday_marked = False
-    for h_date in sorted(holidays.keys()):
-        h_title = holidays[h_date]
+    for h_date in sorted(display_holidays.keys()):
+        h_title = display_holidays[h_date]
         d_str = h_date.strftime("%d %b")
         if h_date < today:
             lines.append(f"<span color='#6c7086'>• {d_str}: {h_title}</span>")

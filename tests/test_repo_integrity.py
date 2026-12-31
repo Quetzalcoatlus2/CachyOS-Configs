@@ -90,6 +90,12 @@ class RepositoryIntegrityTests(unittest.TestCase):
         )
         self.assertIn("*.py", pyflakes_step)
         self.assertIn("python", pyflakes_step)
+        unit_step = next(
+            step["run"] for step in steps
+            if step.get("name") == "Unit tests"
+        )
+        self.assertIn("**/test_*.py", unit_step)
+        self.assertNotIn("discover -s tests", unit_step)
         self.assertIn("shellcheck", shellcheck)
 
         dependabot_path = REPO / ".github/dependabot.yml"
@@ -98,6 +104,21 @@ class RepositoryIntegrityTests(unittest.TestCase):
         self.assertEqual(dependabot.get("version"), 2)
         ecosystems = {update["package-ecosystem"] for update in dependabot["updates"]}
         self.assertIn("github-actions", ecosystems)
+
+    @unittest.skipIf(yaml is None, "PyYAML is not installed")
+    def test_all_workflows_share_baseline_guards(self):
+        workflow_dir = REPO / ".github/workflows"
+        workflows = sorted(workflow_dir.glob("*.yml")) + sorted(workflow_dir.glob("*.yaml"))
+        self.assertTrue(workflows)
+        for path in workflows:
+            with path.open(encoding="utf-8") as handle:
+                workflow = yaml.safe_load(handle)
+            jobs = workflow.get("jobs") or {}
+            self.assertTrue(jobs, path.name)
+            for job in jobs.values():
+                self.assertIn("timeout-minutes", job, path.name)
+                self.assertIn("concurrency", workflow, path.name)
+            self.assertEqual(workflow.get("permissions"), {"contents": "read"}, path.name)
 
     def test_all_json_jsonc_toml_and_yaml_configs_parse(self):
         for rel in tracked_files():

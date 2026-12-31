@@ -81,9 +81,10 @@ jobs:
           pyflakes "${files[@]}"
       - name: Unit tests
         run: |
-          python3 -m unittest discover -s tests
-          python3 -m unittest discover -s ubuntu-thinkpad/system/tests
-          python3 -m unittest discover -s ubuntu-thinkpad/tests
+          mapfile -d '' files < <(
+            git ls-files -z -- '**/test_*.py'
+          )
+          python3 -m unittest "${files[@]}"
       - name: Clang toolchain smoke test
         run: |
           printf '%s\n' \

@@ -46,6 +46,27 @@ class CalendarHelperTests(unittest.TestCase):
         }
         self.assertEqual(holidays, expected)
 
+    def test_next_year_holidays_and_new_year_bootstrapping(self):
+        easter_2027 = calendar.get_easter(2027)
+        self.assertEqual(easter_2027, datetime.date(2027, 3, 28))
+        holidays_2027 = calendar.get_belgian_holidays(2027)
+        self.assertEqual(len(holidays_2027), 10)
+        self.assertEqual(
+            holidays_2027[datetime.date(2027, 1, 1)],
+            "New Year's Day (Nieuwjaar)",
+        )
+        self.assertEqual(
+            holidays_2027[datetime.date(2027, 12, 25)],
+            "Christmas Day (Kerstmis)",
+        )
+        now = datetime.datetime(2027, 1, 1, 0, 0)
+        tooltip = calendar.build_tooltip(now)
+        text = plain(tooltip)
+        self.assertIn("Year 2027", text)
+        self.assertIn("Belgian Public Holidays", text)
+        self.assertIn("New Year's Day (Nieuwjaar)", text)
+        self.assertNotIn("\n\n", tooltip)
+
     def test_compact_markup_preserves_tags_and_drops_blank_lines(self):
         result = calendar.compact_markup(
             "<span color='#fff'>Monday 1 January</span>\n\n<b>M T W</b>"
@@ -76,6 +97,9 @@ class CalendarHelperTests(unittest.TestCase):
             self.assertIn(month, text)
         self.assertIn("Belgian Public Holidays", text)
         self.assertIn("Christmas Day (Kerstmis)", text)
+        # Year-end must list next year's 1 January instead of leaving the
+        # future section empty.
+        self.assertIn("01 Jan: New Year's Day (Nieuwjaar) (in 1d)", text)
         self.assertIn("WORLD CLOCK", text)
         for city in ("Brussels", "New York", "Tokyo", "Sydney"):
             self.assertIn(city, text)
