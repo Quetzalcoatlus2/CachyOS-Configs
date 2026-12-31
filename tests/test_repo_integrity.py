@@ -157,6 +157,17 @@ class RepositoryIntegrityTests(unittest.TestCase):
             mode = (REPO / rel).stat().st_mode
             self.assertTrue(mode & 0o111, rel)
 
+    def test_every_tracked_sh_file_has_a_shell_shebang(self):
+        for rel in tracked_files():
+            if not rel.endswith(".sh"):
+                continue
+            first = (REPO / rel).read_text(encoding="utf-8", errors="replace").splitlines()[0]
+            self.assertRegex(
+                first,
+                r"^#!.*(/sh|/bash|env sh|env bash)(\s|$)",
+                f"{rel} would be skipped by the shebang-based ShellCheck gate",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

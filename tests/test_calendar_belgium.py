@@ -67,6 +67,25 @@ class CalendarHelperTests(unittest.TestCase):
         self.assertIn("New Year's Day (Nieuwjaar)", text)
         self.assertNotIn("\n\n", tooltip)
 
+    def test_calendar_survives_future_year_and_leap_day_boundaries(self):
+        dates = [
+            datetime.datetime(year, 1, 1, 0, 0)
+            for year in range(2024, 2033)
+        ] + [
+            datetime.datetime(year, 12, 31, 23, 59)
+            for year in range(2024, 2033)
+        ] + [
+            datetime.datetime(2024, 2, 29, 12, 0),
+            datetime.datetime(2028, 2, 29, 12, 0),
+            datetime.datetime(2032, 2, 29, 12, 0),
+        ]
+        for now in dates:
+            with self.subTest(now=now.isoformat()):
+                tooltip = calendar.build_tooltip(now)
+                self.assertIn(f"Year {now.year}", plain(tooltip))
+                self.assertNotIn("\n\n", tooltip)
+                self.assertIn("WORLD CLOCK", plain(tooltip))
+
     def test_compact_markup_preserves_tags_and_drops_blank_lines(self):
         result = calendar.compact_markup(
             "<span color='#fff'>Monday 1 January</span>\n\n<b>M T W</b>"
