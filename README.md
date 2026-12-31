@@ -334,7 +334,9 @@ upgrade); systemd PID 1 already reports `262.3-1-arch`. The stale AUR
 `scenefx-git` PKGBUILD still declares wlroots 0.19/0.4, so a future explicit
 Shelly/paru rebuild of `scenefx-git` would reintroduce the conflict unless
 switched to the repo `swayfx`/`scenefx` packages or the AUR PKGBUILD is
-fixed.
+fixed. The user decided on 2026-12-30 to keep both git packages at upstream
+HEAD and maintain a corrected local `~/build/scenefx-git/PKGBUILD`; see the
+secure-boot/compositor ledger note at the end of this file.
 
 Fresh pass 2026-12-15: no failed units (system or user), no coredumps, no
 orphan packages, zero live drift; overnight journal is only the known
@@ -893,6 +895,48 @@ Two optimizations were applied without root:
   with backup `~/.local/state/cachyos-config-backups/20261230-213026-f7f71c48`
   and verified with `systemctl --user show` (`Nice=10`,
   `IOSchedulingClass=idle`).
+
+Secure Boot/compositor pass 2026-12-30/31: the user chose to enable Secure
+Boot with Limine and keep Windows Boot Manager bootable, and to keep both
+`swayfx-git` and `scenefx-git` at newest upstream. Preparation is complete:
+
+- **Secure Boot staged preparation (not yet enabled):** installed
+  `sbctl 0.18-2.1` and created custom keys (Owner GUID
+  `cf4f356b-00b4-4fc2-829f-7d0b963ed16d`, `/var/lib/sbctl/keys`); backed up
+  the original firmware PK/KEK/db/dbx ESL files to root-only
+  `/root/efi-keys-backup/`. Set `ENABLE_ENROLL_LIMINE_CONFIG=yes` and
+  `ENABLE_LIMINE_FALLBACK=no` in `/etc/default/limine` (keeping the
+  fallback `BOOTX64.EFI` unsigned so no unverified fallback path exists).
+  `limine-update` signed `/boot/EFI/limine/limine_x64.efi` and both current
+  kernels (`linux-cachyos-bore-lto`, `linux-cachyos-rc`);
+  `limine-enroll-config` enrolled the current `/boot/limine.conf` BLAKE2B
+  hash (`Config file BLAKE2B successfully enrolled.`) and re-signed the
+  Limine binary. `sbctl verify` reports those three signed; only the
+  intentionally unsigned fallback and `limine_history/vmlinuz_sha256_*`
+  history kernels warn, the latter verified by Limine config hashes. The
+  `/etc/boot/hooks/{pre,post}.d` reset/enroll hooks are enabled, so
+  `limine-update` and `limine-snapper-sync` re-enroll and re-sign after
+  boot-file changes; editing `/boot/limine.conf` manually without
+  `sudo limine-enroll-config` would panic under the enrolled hash. Firmware
+  still has vendor Microsoft keys and `SecureBoot=0`, so a normal reboot is
+  safe now; the risky steps are clearing firmware keys and enabling Secure
+  Boot, which require the user at the firmware UI with a recovery USB.
+  Remaining firmware steps and the TPM2 enrollment ordering are in the
+  `PENDING(cachyos)` Secure Boot and TPM2 bullets of
+  `ubuntu-thinkpad/README.md`; TPM2 + PIN + PCR 7 enrollment waits until
+  Secure Boot is verified enabled.
+- **Compositor decision (both git packages kept):** rebuilt/upgraded
+  `swayfx-git` to `r7169.15f4b26d-1` (upstream master HEAD `15f4b26`;
+  `sway --version` reports `swayfx version 0.6.2-15f4b26d`, based on sway
+  1.12.0) and left `scenefx-git r349.40c7188-2` at upstream HEAD `40c7188`.
+  Fixed the local `~/build/scenefx-git/PKGBUILD` (the AUR one is stale and
+  flagged out of date): `provides=("libscenefx-0.5.so")` passes
+  `makepkg --printsrcinfo`; future `scenefx-git` rebuilds must use that
+  local PKGBUILD (`cd ~/build/scenefx-git && makepkg -si`), not paru's stale
+  copy, and rebuild `swayfx-git` too if the scenefx/wlroots ABI changes.
+- **Avahi:** kept enabled per the user's KDE Connect plan; duplicate mDNS
+  warning with `systemd-resolved` is accepted (details in the audit
+  findings below and the Ubuntu ledger).
 
 Audit findings left as root-requiring optional PENDINGs (exact commands in
 `ubuntu-thinkpad/README.md`):

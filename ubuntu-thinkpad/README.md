@@ -958,7 +958,9 @@ direction.
   bare TPM2 token is ever enrolled, remove it with `sudo systemd-cryptenroll
   --wipe-slot=tpm2 /dev/nvme0n1p2` and verify with `sudo cryptsetup luksDump
   /dev/nvme0n1p2`. Test the unlock at a reboot with the passphrase ready.
-  Added 2026-12-10; corrected 2026-12-30 after the safety review.
+  Added 2026-12-10; corrected 2026-12-30 after the safety review; Secure
+  Boot preparation status updated 2026-12-31 — firmware enablement is still
+  PENDING above, so **do not enroll TPM2 yet**.
 - Audit 7: `2026-12-10`; hibernate chain verified intact without rebooting
   (12G swapfile, `map-swapfile` resume offset 3337964 matches the kernel
   cmdline exactly) and the last Btrfs scrub finished clean. Limine
@@ -1224,27 +1226,41 @@ direction.
   Found unrecorded: Secure Boot is disabled (see PENDING below). No
   deployments required.
 - PENDING(cachyos): **enable Secure Boot with Limine (user decision
-  2026-12-30)** — `bootctl status` shows Secure Boot disabled, TPM2 available,
-  Limine 12.12.0, `Measured UKI/OS: no`; firmware has existing PK/KEK/db/dbx
-  and SetupMode=0. CachyOS tooling is ready: `ENABLE_VERIFICATION=yes`
-  (BLAKE2b hashes for boot files), hooks
-  `/etc/boot/hooks/pre.d/10-limine-reset-enroll` and
-  `/etc/boot/hooks/post.d/90-limine-enroll-config`, and
-  `limine-enroll-config` signs the Limine binary with `sbctl` when installed.
-  User wants Windows Boot Manager kept bootable, so enroll `--microsoft` keys.
-  Safe staged procedure: install `sbctl`, `sbctl create-keys`, add
-  `ENABLE_ENROLL_LIMINE_CONFIG=yes` and `ENABLE_LIMINE_FALLBACK=no` to
-  `/etc/default/limine`, run `limine-update` (enrolls config hash and signs
-  main Limine), leave the fallback `BOOTX64.EFI` unsigned unless its config
-  hash is also enrolled and kept updated (a signed fallback without an
-  enrolled hash bypasses Limine's config/file verification), enter firmware
-  Setup Mode by clearing Secure Boot keys (back up with `efi-readvar` first;
-  keep recovery USB), boot Linux, run `sbctl enroll-keys --microsoft`,
-  confirm `sbctl verify`/Limine signed, then reboot and enable Secure Boot in
-  firmware; verify `bootctl status`/`sbctl status` and test a reboot with
-  password/recovery handy. Enroll TPM2 afterwards (PCR 7 changes with Secure
-  Boot). See `/usr/share/doc/limine/USAGE.md` and `limine-entry-tool`
-  README. Delete when enabled and verified or if consciously abandoned.
+  2026-12-30; preparation complete 2026-12-31)** — `sbctl 0.18-2.1` is
+  installed and custom keys were created (`Owner GUID
+  cf4f356b-00b4-4fc2-829f-7d0b963ed16d`, `/var/lib/sbctl/keys`); original
+  firmware PK/KEK/db/dbx `.esl` files were backed up root-only in
+  `/root/efi-keys-backup/` (PK 852 B, KEK 3.0 K, db 6.1 K, dbx 24 K).
+  `/etc/default/limine` sets `ENABLE_ENROLL_LIMINE_CONFIG=yes` and
+  `ENABLE_LIMINE_FALLBACK=no`; `limine-update` signed the main Limine and
+  both current kernels, and `limine-enroll-config` enrolled the current
+  `/boot/limine.conf` BLAKE2B hash (`Config file BLAKE2B successfully
+  enrolled.`) and re-signed `limine_x64.efi`. `sbctl verify` reports
+  `limine_x64.efi`, `linux-cachyos-bore-lto/vmlinuz` and
+  `linux-cachyos-rc/vmlinuz` signed; only the intentionally unsigned
+  fallback `BOOTX64.EFI` and four `limine_history/vmlinuz_sha256_*` history
+  kernels warn (the history files are verified through Limine's config
+  hashes, and the fallback stays unsigned so no unverified fallback path
+  exists). The hooks `/etc/boot/hooks/pre.d/10-limine-reset-enroll` and
+  `/etc/boot/hooks/post.d/90-limine-enroll-config` are active, so
+  `limine-update`/`limine-snapper-sync` reset, regenerate, re-enroll and
+  re-sign after boot-file changes; any manual edit of `/boot/limine.conf`
+  without `sudo limine-enroll-config` will panic under the enrolled hash.
+  **Still to do (firmware steps require the user at the machine):** plug in
+  and verify a recovery USB first; then `sudo systemctl reboot
+  --firmware-setup`, clear the Secure Boot keys to enter Setup Mode, save
+  and boot CachyOS. Expect `sbctl status` to report `Setup Mode: ✓ Enabled`
+  (currently still Disabled, Secure Boot Disabled, Vendor Keys microsoft,
+  `SecureBoot=0`); run `sudo sbctl enroll-keys --microsoft` (keeps Windows
+  Boot Manager bootable), then reboot to firmware, enable Secure Boot, and
+  verify `sudo sbctl status` shows `Secure Boot: ✓ Enabled` and
+  `bootctl status` shows `Secure Boot: enabled`. Test a normal reboot and
+  Windows Boot Manager, re-check signing after the next
+  `limine-update`/snapshot update, and only then enroll TPM2 (next bullet).
+  A normal reboot now is safe while Secure Boot is off: no boot file has
+  changed since the config hash was enrolled. See
+  `/usr/share/doc/limine/USAGE.md` and `limine-entry-tool` README. Added
+  2026-12-30; updated 2026-12-31.
 - PENDING(cachyos, optional): stale `scenefx-git`/`swayfx-git` AUR pair —
   AUR `scenefx-git` has been flagged out of date since 2026-08-28 and last
   modified 2025-06-24; its PKGBUILD still declares `r269`, `libwlroots-0.19.so`
@@ -1254,14 +1270,18 @@ direction.
   would use the stale PKGBUILD and reintroduce the `libdisplay-info` conflict.
   CachyOS repo carries `swayfx 0.6.2-1` (upstream 0.6.2 released 2026-12-19,
   based on Sway 1.12.0; upstream master is one PR ahead) and `scenefx 0.5-1.1`.
-  User decision 2026-12-30: use repo `swayfx` (replaces `swayfx-git`) but keep
-  newer `scenefx-git`. Install with `sudo pacman -S swayfx` (confirm replacing
-  `swayfx-git`; `scenefx-git` already provides `libscenefx-0.5.so` and stays).
-  Because the AUR `scenefx-git` PKGBUILD is stale, updating it via paru will
-  break; maintain a corrected local `scenefx-git` PKGBUILD (wlroots-0.20,
-  `provides=libscenefx-0.5.so=libscenefx-0.5.so-64`, conflicts `scenefx`) for
-  manual `makepkg -si` rebuilds, or switch to repo `scenefx` later if manual
-  maintenance is unwanted. Added 2026-12-20; updated 2026-12-30.
+  User decision 2026-12-30 (final): keep both git packages at newest upstream
+  instead of switching to repo packages. `swayfx-git` was rebuilt/upgraded
+  to `r7169.15f4b26d-1` (upstream master HEAD `15f4b26`; `sway --version` =
+  `swayfx version 0.6.2-15f4b26d ... based on sway 1.12.0`); `scenefx-git`
+  remains `r349.40c7188-2` (upstream HEAD `40c7188`). Because AUR
+  `scenefx-git` is stale, a corrected local PKGBUILD is kept at
+  `~/build/scenefx-git/PKGBUILD` (`provides=("libscenefx-0.5.so")` — the
+  earlier `=…-64` value made `makepkg` reject pkgver in provides — conflicts
+  `scenefx`; `makepkg --printsrcinfo` exits 0). Future rebuilds:
+  `cd ~/build/scenefx-git && makepkg -si`; do not let paru rebuild from the
+  stale AUR PKGBUILD. Added 2026-12-20; updated 2026-12-30; final decision
+  and local recipe recorded 2026-12-31.
 - Audit 25 (fresh pass): `2026-12-20`; after the incident repairs
   (wrapper-target upgrades + `swayfx-git` rebuild), zero wrapper targets,
   `checkupdates`, AUR updates and orphans; no `.pacnew`/`.pacsave`, no
