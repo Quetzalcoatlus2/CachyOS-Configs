@@ -92,10 +92,11 @@ tools rather than OS components.
   `check-updates.sh`; `update-all.sh` lock-path override keeps tests independent
   of a live transaction. Workflow run steps explicitly force `shell: bash`
   because container jobs otherwise default to `sh`, and repository-integrity
-  tests cover that setting. CachyOS suite: 29 tests; Ubuntu update/Simulink: 24;
-  battery-sleep: 16. Ubuntu runtime deployment: only the new aliases PENDING
-  above (the Ubuntu test file is tracked without host changes); no Ubuntu
-  script behavior changed by these CachyOS Waybar lock-path overrides.
+  tests cover that setting. CachyOS suite: 29 tests; Ubuntu update/Simulink/
+  battery-notify: 31; battery-sleep: 16. Ubuntu runtime deployment: only the
+  new aliases PENDING above (the Ubuntu test files are tracked without host
+  changes); no Ubuntu script behavior changed by these CachyOS Waybar
+  lock-path overrides.
 
 - PENDING(ubuntu, optional): deploy the new conditional `top='btop'` and
   `df='duf'` aliases from `ubuntu-thinkpad/.zshrc` into the live
