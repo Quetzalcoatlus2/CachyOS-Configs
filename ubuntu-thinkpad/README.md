@@ -93,7 +93,9 @@ tools rather than OS components.
   of a live transaction. Workflow run steps explicitly force `shell: bash`
   because container jobs otherwise default to `sh`, and repository-integrity
   tests cover that setting. Unit tests are discovered dynamically from all
-  tracked `test_*.py` files instead of hardcoded directories. Ubuntu runtime
+  tracked `test_*.py` files instead of hardcoded directories; `zsh -n` covers
+  every tracked `.zsh`/`.zshrc`, and config parsing includes the entire tracked
+  repo. Ubuntu runtime
   deployment: only the new aliases PENDING above (the Ubuntu test files are
   tracked without host changes); no Ubuntu script behavior changed by these
   CachyOS Waybar lock-path overrides.

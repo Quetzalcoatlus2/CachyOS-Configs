@@ -24,6 +24,12 @@ host_id() { printf '%s' "${SYNC_HOST:-$(sed -n 's/^ID=//p' /etc/os-release 2>/de
 check_shell_syntax() {
     local rel="$1" first
     IFS= read -r first < "$ROOT/$rel" || true
+    case "$rel" in
+        *.zsh)
+            zsh -n "$ROOT/$rel"
+            return
+            ;;
+    esac
     case "$first" in
         '#!'*bash*) bash -n "$ROOT/$rel" ;;
         '#!'*'/sh'*|'#!'*'env sh'*) sh -n "$ROOT/$rel" ;;

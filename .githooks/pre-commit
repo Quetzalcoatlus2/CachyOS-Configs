@@ -17,7 +17,7 @@ for f in $staged; do
         '#!'*bash*|'#!'*'/sh'*|'#!'*'env sh'*)
             shell_files="$shell_files $f"
             ;;
-        '#!'*zsh*)
+        '#!'*zsh*|*.zsh)
             zsh_files="$zsh_files $f"
             ;;
         '#!'*python*|*.py)

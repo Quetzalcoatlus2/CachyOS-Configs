@@ -68,6 +68,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
             "Repository validation (no live host)",
             "ShellCheck",
             "Actionlint",
+            "Zsh syntax",
             "Pyflakes",
             "Unit tests",
             "Clang toolchain smoke test",
@@ -125,7 +126,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
             if not rel:
                 continue
             path = REPO / rel
-            if not path.is_file() or rel.startswith(("gpu-crash/", "crash-logs/")):
+            if not path.is_file():
                 continue
             suffix = path.suffix
             try:
