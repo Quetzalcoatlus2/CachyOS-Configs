@@ -943,23 +943,27 @@ direction.
   at the next boot; then verify `resolvectl llmnr` (Global: no). Added
   2026-12-10.
 - CachyOS audit deploys completed: `2026-12-10`; the LLMNR-off and journald-cap drop-ins were installed via polkit and verified (`resolvectl llmnr` reports Global: no; journal at 49.5M under the new cap). Root Micro files and the Snapper config were hash-verified identical to the repository (all Snapper cleanup keys remain "no"). `/boot/limine.conf` was inspected and intentionally left untracked — limine-snapper-sync regenerates it with 200 snapshot entries on every transaction (369 KB), so its durable settings are recorded in `../README.md` instead of versioning the generated file.
-- PENDING(cachyos, verify): TPM2 unlock enrolled for the LUKS volume —
-  `/dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0` now has keyslot 1
+- TPM2 unlock enrolled and reboot verified (2026-12-31 21:15 boot) —
+  `/dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0` has keyslot 1
   with token 0 `systemd-tpm2` (`tpm2-hash-pcrs: 7`, `tpm2-pcr-bank: sha256`,
   `tpm2-pin: true`, `tpm2-srk: true`, `tpm2-salt: true`,
   `tpm2-argon2id: true`, `Keyslot: 1`), enrolled with
   `sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7
   --tpm2-with-pin=yes /dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0`
-  while Secure Boot was enabled. Keyslot 0 remains the argon2id passphrase
-  and `sudo cryptsetup open --test-passphrase --key-slot 0 "$LUKS"` completed
-  successfully. **Pending verification:** the token was enrolled after the
-  2026-12-31 17:15 boot, so reboot and confirm the TPM2 PIN prompt unlocks
-  the disk (passphrase remains fallback); do not remove keyslot 0. Also
-  confirm the 17:25 `limine-snapper-sync` re-enrollment boots under Secure
-  Boot. If a bare TPM2 token is ever present, remove it with
+  while Secure Boot was enabled. Keyslot 0 remains the argon2id passphrase and
+  `sudo cryptsetup open --test-passphrase --key-slot 0 "$LUKS"` completed
+  successfully. Reboot verification passed on boot ID
+  `3c7c5218c5664ef9899bdad534961f8b` at 21:15:20 CET: Secure Boot `enabled
+  (user)`, Setup Mode Disabled, Vendor Keys microsoft; user reported the TPM
+  PIN prompt rather than the full LUKS passphrase; `systemd-cryptsetup@…`
+  started 21:15:21 and finished 21:15:27 with `Result=success
+  ExecMainStatus=0`; the post-update `limine-snapper-sync` config hash booted
+  clean under Secure Boot with no panic. Boot total 19.089 s (initrd 6.919 s,
+  userspace graphical target 3.530 s). Do not remove keyslot 0. If a bare TPM2
+  token is ever present, remove it with
   `sudo systemd-cryptenroll --wipe-slot=tpm2 /dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0`.
   Added 2026-12-10; corrected 2026-12-30 after the safety review; enrolled
-  and verified passphrase slot 2026-12-31, reboot PIN test pending.
+  and reboot verified 2026-12-31.
 - Audit 7: `2026-12-10`; hibernate chain verified intact without rebooting
   (12G swapfile, `map-swapfile` resume offset 3337964 matches the kernel
   cmdline exactly) and the last Btrfs scrub finished clean. Limine

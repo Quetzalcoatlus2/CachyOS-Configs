@@ -916,14 +916,17 @@ Boot with Limine and keep Windows Boot Manager bootable, and to keep both
   exercised under Secure Boot: `snapper-cleanup.timer` ran
   `limine-snapper-sync` at 17:25:58, which rewrote `/boot/limine.conf`,
   printed `Config file BLAKE2B successfully enrolled.` and re-signed
-  `limine_x64.efi`; the next reboot validates that freshly enrolled hash.
+  `limine_x64.efi`; the 21:15 reboot booted cleanly under Secure Boot, so the
+  freshly enrolled hash is validated.
   **TPM2 LUKS unlock** is enrolled on `/dev/disk/by-uuid/6f883926-63cf-42ec-90a3-8e194840b2d0`
   as token 0 `systemd-tpm2` (PCR 7, SHA-256, PIN required, keyslot 1); the
   original passphrase keyslot 0 is intact and its fallback was verified with
-  `cryptsetup open --test-passphrase --key-slot 0`. The token was enrolled
-  after the 17:15 boot, so the next reboot must confirm the TPM2 PIN path and
-  the post-update Limine hash (tracked as the `PENDING(cachyos, verify)`
-  bullet in `ubuntu-thinkpad/README.md`). Never remove keyslot 0.
+  `cryptsetup open --test-passphrase --key-slot 0`. The reboot verification
+  passed on boot ID `3c7c5218c5664ef9899bdad534961f8b` at 21:15:20 CET:
+  Secure Boot `enabled (user)`, `systemd-cryptsetup@…` started 21:15:21 and
+  finished 21:15:27 with `Result=success ExecMainStatus=0`, and the user
+  reported the TPM PIN prompt instead of the full passphrase. Never remove
+  keyslot 0.
 - **Compositor decision (both git packages kept):** rebuilt/upgraded
   `swayfx-git` to `r7169.15f4b26d-1` (upstream master HEAD `15f4b26`;
   `sway --version` reports `swayfx version 0.6.2-15f4b26d`, based on sway
