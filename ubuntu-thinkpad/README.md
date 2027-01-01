@@ -1304,22 +1304,28 @@ direction.
   and a config hash is enrolled; never edit `/boot/limine.conf` manually
   without `sudo limine-enroll-config`. Added 2026-12-30; preparation
   updated 2026-12-31; enabled and verified 2026-12-31.
-- `scenefx-git`/`swayfx-git` git-package maintenance (resolved 2026-12-31):
-  AUR `scenefx-git` is flagged out of date since 2026-08-28 and its AUR
-  PKGBUILD still declares old wlroots/scenefx deps, while upstream and the
-  installed packages are newer: `swayfx-git r7169.15f4b26d-1` (upstream
-  master HEAD `15f4b26`; `sway --version` = `swayfx version
-  0.6.2-15f4b26d`, based on sway 1.12.0) and `scenefx-git r349.40c7188-2`
-  (upstream HEAD `40c7188`). User decision: keep both git packages at
-  newest upstream instead of switching to repo `swayfx`/`scenefx`. The
-  corrected local recipe is `~/build/scenefx-git/PKGBUILD`
-  (`provides=("libscenefx-0.5.so")`; makepkg auto-generates the versioned
-  soname; `conflicts=('scenefx')`; `makepkg --printsrcinfo` exits 0).
-  To stop paru devel updates rebuilding the stale AUR PKGBUILD,
-  `~/.config/paru/paru.conf` now sets `IgnoreDevel = scenefx-git` (tracked
-  in `home/.config/paru/paru.conf`). Future updates:
-  `cd ~/build/scenefx-git && makepkg -si`, then rebuild `swayfx-git` via
-  paru if the scenefx/wlroots ABI changed. Updated 2026-12-31.
+- `scenefx-git`/`swayfx-git` git-package maintenance (resolved and
+  automated 2026-12-31): AUR `scenefx-git` is flagged out of date since
+  2026-08-28 and its AUR PKGBUILD still declares old wlroots/scenefx deps,
+  while upstream and the installed packages are newer (`swayfx-git
+  r7169.15f4b26d-1`, upstream HEAD `15f4b26`; `scenefx-git`
+  `r351.063c499-1`, upstream HEAD `063c499`, SONAME
+  `libscenefx-0.5.so`). User decision: keep both git packages at newest
+  upstream instead of switching to repo `swayfx`/`scenefx`. The corrected
+  local recipe is `~/build/scenefx-git/PKGBUILD`. To stop paru devel
+  updates rebuilding the stale AUR PKGBUILD, `~/.config/paru/paru.conf`
+  sets `IgnoreDevel = scenefx-git` (tracked), which intentionally makes
+  paru print `skipping devel update check (ignored)`. `home/.local/bin/update-scenefx`
+  automates the remaining work: compares upstream HEAD with the installed
+  commit, builds the local package with `makepkg`, updates the local
+  PKGBUILD `provides` and repackages when the SONAME changes, installs it,
+  and rebuilds `swayfx-git` via `paru -S --rebuild --noconfirm --skipreview`
+  when the SONAME changes. It runs automatically after successful upgrades
+  from both `update-all.sh` and the CachyOS zsh `update` function; standalone
+  use is `update-scenefx --check` or `update-scenefx --install`. It has
+  mocked tests in `tests/test_update_scenefx.py`. If the AUR PKGBUILD is
+  eventually fixed, inspect/remove the local override; do not let paru
+  rebuild the stale AUR PKGBUILD. Updated 2026-12-31; automated 2027-01-01.
 - Audit 25 (fresh pass): `2026-12-20`; after the incident repairs
   (wrapper-target upgrades + `swayfx-git` rebuild), zero wrapper targets,
   `checkupdates`, AUR updates and orphans; no `.pacnew`/`.pacsave`, no

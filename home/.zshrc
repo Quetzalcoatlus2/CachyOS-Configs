@@ -53,6 +53,9 @@ function update {
     -Syu
 
   local rc=$?
+  if (( rc == 0 )) && [[ -x "$HOME/.local/bin/update-scenefx" ]]; then
+    "$HOME/.local/bin/update-scenefx" --install || true
+  fi
   pkill -RTMIN+8 -x waybar 2>/dev/null || true
   return "$rc"
 }

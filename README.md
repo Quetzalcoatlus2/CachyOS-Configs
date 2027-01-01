@@ -340,6 +340,14 @@ fixed. The user decided on 2026-12-30 to keep both git packages at upstream
 HEAD and maintain a corrected local `~/build/scenefx-git/PKGBUILD`; see the
 secure-boot/compositor ledger note at the end of this file.
 
+`home/.local/bin/update-scenefx` now automates that manual git-package
+maintenance: it compares upstream `scenefx` HEAD with the installed commit,
+rebuilds the corrected local package with `makepkg`, detects SONAME changes,
+updates the local `provides` and repackages, and rebuilds `swayfx-git` via
+paru when needed. Both `update-all.sh` and the CachyOS zsh `update` function
+invoke it after a successful upgrade; `update-scenefx --check` reports pending
+upstream commits without changing anything.
+
 Fresh pass 2026-12-15: no failed units (system or user), no coredumps, no
 orphan packages, zero live drift; overnight journal is only the known
 amdgpu reg-write noise plus one graceful USB-audio disconnect. `pacman -Qk`

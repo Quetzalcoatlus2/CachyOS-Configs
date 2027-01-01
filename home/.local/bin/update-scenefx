@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Keep the locally maintained scenefx-git package current.
+#
+# The AUR scenefx-git PKGBUILD is stale and paru is configured with
+# IgnoreDevel=scenefx-git, so paru does not update it. This helper:
+#   1. compares the upstream git HEAD with the installed commit;
+#   2. rebuilds the package from ~/build/scenefx-git (the corrected PKGBUILD);
+#   3. updates the local PKGBUILD provides when the SONAME changes;
+#   4. rebuilds swayfx-git when the SONAME changes.
+#
+# Usage: update-scenefx [--check|--install] [--help]
+# Environment overrides exist primarily for tests:
+#   SCENEFX_BUILD_DIR, SCENEFX_GIT, SCENEFX_PACMAN, SCENEFX_MAKEPKG,
+#   SCENEFX_PARU, SCENEFX_TAR, SCENEFX_SUDO, SCENEFX_REMOTE.
+
+set -u
+
+usage() {
+    cat <<'EOF'
+Usage: update-scenefx [--check|--install] [--help]
+
+  --check    Report whether upstream scenefx has a newer commit.
+  --install  Build/install the newer package and rebuild swayfx-git if needed.
+  --help     Show this help.
+
+Environment:
+  SCENEFX_BUILD_DIR  local PKGBUILD directory (default: ~/build/scenefx-git)
+  SCENEFX_REMOTE     upstream git URL (default: parsed from PKGBUILD source)
+  SCENEFX_SUDO       privilege command (default: sudo; empty for tests)
+EOF
+}
+
+mode=install
+case "${1:-}" in
+    --check) mode=check ;;
+    --install|'') mode=install ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
+[[ $# -le 1 ]] || { usage >&2; exit 2; }
+
+BUILD_DIR=${SCENEFX_BUILD_DIR:-"$HOME/build/scenefx-git"}
+PKGBUILD="$BUILD_DIR/PKGBUILD"
+GIT=${SCENEFX_GIT:-git}
+PACMAN=${SCENEFX_PACMAN:-pacman}
+MAKEPKG=${SCENEFX_MAKEPKG:-makepkg}
+PARU=${SCENEFX_PARU:-paru}
+TAR=${SCENEFX_TAR:-bsdtar}
+SUDO=${SCENEFX_SUDO-sudo}
+REMOTE=${SCENEFX_REMOTE:-}
+
+die() { printf 'update-scenefx: %s\n' "$*" >&2; exit 1; }
+
+[[ -f $PKGBUILD ]] || die "missing $PKGBUILD"
+if [[ -z $REMOTE ]]; then
+    REMOTE=$(sed -nE 's/^source=.*git\+(https?:\/\/[^"# ]+).*/\1/p' "$PKGBUILD" | head -n 1)
+fi
+[[ -n $REMOTE ]] || die "cannot determine upstream URL from $PKGBUILD"
+
+installed_line=$("$PACMAN" -Q scenefx-git 2>/dev/null) ||
+    die "scenefx-git is not installed"
+installed_version=${installed_line#* }
+installed_no_pkgrel=${installed_version%-*}
+installed_short=${installed_no_pkgrel##*.}
+
+upstream=$(timeout 20 "$GIT" ls-remote "$REMOTE" HEAD 2>/dev/null |
+    awk 'NR == 1 {print $1}')
+[[ -n $upstream ]] || die "failed to query upstream $REMOTE"
+
+if [[ $upstream == "$installed_short"* ]]; then
+    printf 'scenefx-git is up to date (%s, upstream %s)\n' \
+        "$installed_version" "${upstream:0:7}"
+    exit 0
+fi
+
+if [[ $mode == check ]]; then
+    printf 'scenefx-git update available: %s -> %s\n' \
+        "$installed_version" "${upstream:0:7}"
+    exit 0
+fi
+
+installed_soname() {
+    local value
+    value=$("$PACMAN" -Qi scenefx-git 2>/dev/null |
+        awk -F': ' '/^Provides[[:space:]]*:/ {print $2}' |
+        tr ' ' '\n' | awk -F= '/^libscenefx-.*\.so$/ {print $1; exit}')
+    if [[ -z $value ]]; then
+        value=$("$PACMAN" -Ql scenefx-git 2>/dev/null |
+            awk '$2 ~ /\/libscenefx-.*\.so$/ {sub(/^.*\//, "", $2); print $2; exit}')
+    fi
+    printf '%s\n' "$value"
+}
+
+package_soname() {
+    local package=$1
+    "$TAR" -tf "$package" 2>/dev/null |
+        awk -F/ '$NF ~ /^libscenefx-[0-9]+\.[0-9]+\.so$/ {print $NF; exit}'
+}
+
+build_package() {
+    local clean=$1
+    local -a args=(--noconfirm --force)
+    (( clean )) && args+=(--cleanbuild)
+    (cd "$BUILD_DIR" && "$MAKEPKG" "${args[@]}")
+}
+
+latest_package() {
+    local latest="" f
+    for f in "$BUILD_DIR"/scenefx-git-*.pkg.tar.*; do
+        [[ -f $f ]] || continue
+        if [[ -z $latest || $f -nt $latest ]]; then
+            latest=$f
+        fi
+    done
+    printf '%s\n' "$latest"
+}
+
+old_soname=$(installed_soname)
+if [[ -z $old_soname ]]; then
+    printf 'update-scenefx: warning: could not determine installed SONAME\n' >&2
+fi
+
+printf 'Building scenefx-git in %s (installed %s, upstream %s)\n' \
+    "$BUILD_DIR" "$installed_version" "${upstream:0:7}"
+build_package 1 || die "makepkg failed"
+package=$(latest_package)
+[[ -n $package ]] || die "built package not found in $BUILD_DIR"
+
+new_soname=$(package_soname "$package")
+[[ -n $new_soname ]] || die "could not determine built SONAME in $package"
+
+soname_changed=0
+if [[ $new_soname != "$old_soname" ]]; then
+    soname_changed=1
+    printf 'SONAME changed: %s -> %s; updating local PKGBUILD provides\n' \
+        "${old_soname:-unknown}" "$new_soname"
+    if ! sed -i -E "s|^provides=.*|provides=(\"$new_soname\")|" "$PKGBUILD"; then
+        die "failed to update provides in $PKGBUILD"
+    fi
+    # Repackage with the corrected metadata (the compiled tree is reused).
+    build_package 0 || die "makepkg repackage failed"
+    package=$(latest_package)
+    [[ -n $package ]] || die "rebuilt package not found in $BUILD_DIR"
+fi
+
+root_cmd=()
+[[ -n $SUDO ]] && root_cmd=("$SUDO")
+"${root_cmd[@]}" "$PACMAN" -U --noconfirm "$package" ||
+    die "failed to install $package"
+
+new_version=$("$PACMAN" -Q scenefx-git 2>/dev/null | awk '{print $2}')
+printf 'Installed scenefx-git %s\n' "${new_version:-unknown}"
+
+if (( soname_changed )); then
+    printf 'Rebuilding swayfx-git against %s\n' "$new_soname"
+    "$PARU" -S --rebuild --noconfirm --skipreview swayfx-git ||
+        die "scenefx-git updated but rebuilding swayfx-git failed"
+fi

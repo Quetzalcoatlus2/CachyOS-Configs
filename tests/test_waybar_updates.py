@@ -96,6 +96,7 @@ def setup_update_env(root, snapshot=True, checked_epoch=None, packages=(),
         UPDATE_ALL_NO_PAUSE="1",
         UPDATE_ALL_NO_BANNER="1",
         PACMAN_DB_LOCK=str(root / "no-pacman.lck"),
+        UPDATE_ALL_SCENEFX_HELPER=str(root / "no-scenefx-helper"),
         CALLS=str(log),
     )
     make_stub(bindir, "pgrep", "exit 1")
@@ -324,6 +325,33 @@ esac''',
         self.assertIn(f"Pacman database lock exists: {lock}", result.stderr)
         self.assertIn("Workflow aborted", result.stderr)
         self.assertFalse(log.exists() and log.read_text(encoding="utf-8").strip())
+
+    def test_local_scenefx_helper_runs_after_upgrade(self):
+        root = self.make_root()
+        env, log, _ = setup_update_env(root, snapshot=False)
+        helper = root / "update-scenefx"
+        helper.write_text(
+            '#!/usr/bin/env bash\n'
+            'printf "%s helper %s\\n" "$(date +%s.%N)" "$*" >> "$CALLS"\n',
+            encoding="utf-8",
+        )
+        helper.chmod(0o755)
+        env["UPDATE_ALL_SCENEFX_HELPER"] = str(helper)
+        result = run_script(UPDATE, root, env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = log.read_text(encoding="utf-8").splitlines()
+        helper_lines = [line for line in calls if " helper " in line]
+        self.assertEqual(len(helper_lines), 1, calls)
+        self.assertIn("--install", helper_lines[0])
+        paru_upgrades = [
+            line for line in calls
+            if " paru " in line and "--pacman" in line and "-Syu" in line
+        ]
+        self.assertTrue(paru_upgrades, calls)
+        self.assertGreaterEqual(
+            float(helper_lines[0].split()[0]),
+            float(paru_upgrades[0].split()[0]),
+        )
 
     def test_check_updates_skips_during_pacman_lock(self):
         root = self.make_root()
