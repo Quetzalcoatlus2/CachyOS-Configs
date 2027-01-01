@@ -165,6 +165,7 @@ FINAL_AUR=0
 FINAL_FLATPAK=0
 FINAL_TOTAL=0
 FINAL_ERRORS=()
+LOCAL_SCENEFX_ERROR=""
 UPGRADE_STATUS="not started"
 ORPHAN_STATUS="not checked"
 CACHE_STATUS="not checked"
@@ -1214,6 +1215,23 @@ main() {
         fi
     fi
 
+    section "Local scenefx-git"
+    if (( DRY_RUN )); then
+        info "[dry-run] Would run: update-scenefx --install (if present)"
+    else
+        local scenefx_helper="${UPDATE_ALL_SCENEFX_HELPER-$HOME/.local/bin/update-scenefx}"
+        if [[ -n $scenefx_helper && -x $scenefx_helper ]]; then
+            if "$scenefx_helper" --install; then
+                ok "Local scenefx-git is current."
+            else
+                warn "Local scenefx-git update failed; run it manually."
+                LOCAL_SCENEFX_ERROR="Local scenefx-git update failed."
+            fi
+        else
+            info "Local scenefx-git helper not installed; skipping."
+        fi
+    fi
+
     review_orphans
     review_cache
     review_configs
@@ -1229,6 +1247,7 @@ main() {
         FINAL_FLATPAK=$INIT_FLATPAK
         FINAL_TOTAL=$INIT_TOTAL
         FINAL_ERRORS=()
+        [[ -n $LOCAL_SCENEFX_ERROR ]] && FINAL_ERRORS+=("$LOCAL_SCENEFX_ERROR")
     else
         collect_counts "$WORKDIR/final"
         FINAL_REPO=$C_REPO
@@ -1236,6 +1255,7 @@ main() {
         FINAL_FLATPAK=$C_FLATPAK
         FINAL_TOTAL=$C_TOTAL
         FINAL_ERRORS=("${C_ERRORS[@]}")
+        [[ -n $LOCAL_SCENEFX_ERROR ]] && FINAL_ERRORS+=("$LOCAL_SCENEFX_ERROR")
         for message in "${C_WARNINGS[@]}"; do
             warn "$message"
         done
